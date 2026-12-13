@@ -17,7 +17,9 @@ import type { Agent, Message } from "../../types";
 import { api } from "../../api/client";
 import { Avatar } from "../../components/Avatar";
 import { HiveMark } from "../../components/HiveMark";
+import { PresenceDot, PresencePill, TransportPill } from "../../components/TelemetryBadges";
 import { formatFileSize } from "../../lib/format";
+import { useNowTick } from "../../lib/hooks";
 import { toast } from "../../lib/toast";
 import { AgentInfoPopover } from "./AgentInfoPopover";
 import { HarnessIcon } from "../../components/HarnessIcon";
@@ -92,6 +94,7 @@ export function ChatWindow({
   onUpdated,
   onDeleted,
 }: ChatWindowProps): React.JSX.Element {
+  const nowMs = useNowTick(30_000);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [maxFileSizeMb, setMaxFileSizeMb] = useState(200);
@@ -149,7 +152,11 @@ export function ChatWindow({
     }
 
     const firstLoad = prevCountRef.current === 0 && messages.length > 0;
-    if (firstLoad || forceScrollRef.current || (messages.length > prevCountRef.current && isNearBottomRef.current)) {
+    if (
+      firstLoad ||
+      forceScrollRef.current ||
+      (messages.length > prevCountRef.current && isNearBottomRef.current)
+    ) {
       element.scrollTop = element.scrollHeight;
       forceScrollRef.current = false;
     }
@@ -255,7 +262,7 @@ export function ChatWindow({
       <section className="chat-window chat-window-empty" aria-label="Conversation">
         <div className="chat-empty">
           <HiveMark size={34} />
-          <p>Select a conversation.</p>
+          <p>Select a conversation or press ⌘K.</p>
         </div>
       </section>
     );
@@ -280,12 +287,18 @@ export function ChatWindow({
           aria-label={`Show ${agent.name} info`}
         >
           <Avatar avatar={agent.avatar} size={40} alt={agent.name} />
+          <PresenceDot lastSeenAt={agent.lastSeenAt} nowMs={nowMs} overlay />
         </button>
         <div className="chat-header-title">
-          <h2>{agent.name}</h2>
+          <div className="chat-header-top">
+            <h2>{agent.name}</h2>
+            <PresencePill lastSeenAt={agent.lastSeenAt} nowMs={nowMs} />
+            <TransportPill transport={agent.lastTransport} />
+          </div>
           <p className="chat-header-task">
             <HarnessIcon harness={agent.harness} size={11} />
             <span>{agent.task}</span>
+            {agent.host ? <span className="chat-header-host">· {agent.host}</span> : null}
           </p>
         </div>
       </header>

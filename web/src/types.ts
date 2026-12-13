@@ -1,5 +1,7 @@
 export type Role = "user" | "agent";
 
+export type AgentTransport = "http" | "ssh";
+
 export interface MessageFile {
   id: string;
   name: string;
@@ -48,6 +50,8 @@ export interface Agent {
   categoryId: string;
   graph: { x: number; y: number };
   lastMessage: LastMessagePreview | null;
+  lastSeenAt?: string | null;
+  lastTransport?: AgentTransport | null;
 }
 
 export interface TopologyAgent {
@@ -60,6 +64,8 @@ export interface TopologyAgent {
   avatar: number;
   categoryId: string;
   graph: { x: number; y: number };
+  lastSeenAt?: string | null;
+  lastTransport?: AgentTransport | null;
 }
 
 export interface TopologyEdge {
@@ -89,10 +95,19 @@ export interface PublicToken {
   prefix: string;
   note: string;
   createdAt: string;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
 }
 
 export interface GeneratedToken extends PublicToken {
   token: string;
+}
+
+export interface CreateTokenInput {
+  note?: string;
+  maxUses?: number | null;
+  expiresInHours?: number | null;
 }
 
 export interface UploadSettings {
@@ -125,12 +140,57 @@ export interface EmailSettingsInput {
   serverUrl: string;
 }
 
+export interface AuthorizedSshKey {
+  id: string;
+  label: string;
+  publicKey: string;
+  fingerprint: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface PublicSshSettings {
+  enabled: boolean;
+  listening: boolean;
+  listenError: string | null;
+  host: string;
+  port: number;
+  externalHost: string | null;
+  hostKeyFingerprint: string | null;
+  hostKeyPublic: string | null;
+  systemSshEnabled: boolean;
+  systemSshPort: number;
+  systemSshUser: string | null;
+  httpPort: number;
+  authorizedKeys: AuthorizedSshKey[];
+}
+
+export interface SshSettingsInput {
+  enabled: boolean;
+  host: string;
+  port: number;
+  externalHost: string | null;
+  systemSshEnabled: boolean;
+  systemSshPort: number;
+  systemSshUser: string | null;
+}
+
+export interface AuditEvent {
+  id: string;
+  createdAt: string;
+  action: string;
+  actor: string;
+  transport: AgentTransport;
+  ip: string | null;
+  detail: string;
+}
+
 export interface EdgeMessagesResponse {
   messages: Message[];
   edge: TopologyEdge & { aName: string; bName: string };
 }
 
 export interface SseEventDetail {
-  type: "agents" | "topology" | "message" | "tokens";
+  type: "agents" | "topology" | "message" | "tokens" | "settings" | "audit";
   data: Record<string, unknown>;
 }

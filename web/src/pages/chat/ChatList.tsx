@@ -8,12 +8,15 @@ import {
   Paperclip,
   Pin,
   PinOff,
+  Search,
 } from "lucide-react";
 import type { Agent } from "../../types";
 import { Avatar } from "../../components/Avatar";
 import { HarnessIcon } from "../../components/HarnessIcon";
 import { ContextMenu } from "../../components/ContextMenu";
+import { PresenceDot, TransportPill } from "../../components/TelemetryBadges";
 import { formatListTime, previewText } from "../../lib/format";
+import { useNowTick } from "../../lib/hooks";
 
 interface ChatListProps {
   agents: Agent[];
@@ -36,6 +39,7 @@ export function ChatList({
   onToggleEmailNotifications,
   onReorder,
 }: ChatListProps): React.JSX.Element {
+  const nowMs = useNowTick(30_000);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [orderOverride, setOrderOverride] = useState<Agent[] | null>(null);
   const [menu, setMenu] = useState<{ agent: Agent; x: number; y: number } | null>(null);
@@ -68,6 +72,16 @@ export function ChatList({
           <h1>Chats</h1>
           <span className="section-count">{agents.length}</span>
         </div>
+        <button
+          type="button"
+          className="cmdk-chip"
+          title="Open command palette (⌘K / Ctrl+K)"
+          aria-label="Open command palette"
+          onClick={() => window.dispatchEvent(new Event("hive:open-palette"))}
+        >
+          <Search size={12} />
+          <kbd>⌘K</kbd>
+        </button>
       </header>
       <div className="chat-list">
         {loading && agents.length === 0 ? (
@@ -132,6 +146,7 @@ export function ChatList({
             >
               <div className="chat-row-avatar">
                 <Avatar avatar={agent.avatar} size={42} alt={agent.name} />
+                <PresenceDot lastSeenAt={agent.lastSeenAt} nowMs={nowMs} overlay />
                 {agent.unread > 0 ? (
                   <span className="unread-badge">{agent.unread > 99 ? "99+" : agent.unread}</span>
                 ) : null}
@@ -147,10 +162,13 @@ export function ChatList({
                         aria-label="Email notifications off"
                       />
                     ) : null}
-                    {agent.name}
+                    <span className="chat-row-name-text">{agent.name}</span>
                   </span>
-                  <span className="chat-row-time">
-                    {last ? formatListTime(last.createdAt) : ""}
+                  <span className="chat-row-top-meta">
+                    <TransportPill transport={agent.lastTransport} compact />
+                    <span className="chat-row-time">
+                      {last ? formatListTime(last.createdAt) : ""}
+                    </span>
                   </span>
                 </div>
                 {agent.task ? (

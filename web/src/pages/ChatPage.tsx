@@ -139,17 +139,25 @@ export function ChatPage(): React.JSX.Element {
   }, [agents, isMobile, selectedId]);
 
   useEffect(() => {
-    const onHashChange = (): void => {
-      const linked = linkedAgentId();
-      if (!linked) return;
-      if (agentsRef.current.some((agent) => agent.sessionId === linked)) {
-        setSelectedId(linked);
+    const selectAgentById = (agentId: string | null): void => {
+      if (!agentId) return;
+      if (agentsRef.current.some((agent) => agent.sessionId === agentId)) {
+        setSelectedId(agentId);
       } else {
-        pendingLinkedAgentRef.current = linked;
+        pendingLinkedAgentRef.current = agentId;
       }
     };
+    const onHashChange = (): void => selectAgentById(linkedAgentId());
+    const onSelectEvent = (event: Event): void => {
+      const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
+      selectAgentById(detail?.sessionId ?? null);
+    };
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("hive:select-agent", onSelectEvent);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("hive:select-agent", onSelectEvent);
+    };
   }, []);
 
   useSseEvent((event) => {

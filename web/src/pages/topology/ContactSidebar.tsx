@@ -2,18 +2,22 @@ import { useRef, useState } from "react";
 import {
   Check,
   Ellipsis,
+  Pencil,
   Plus,
   Trash2,
-  Pencil,
   X,
 } from "lucide-react";
 import type { Category, TopologyAgent } from "../../types";
 import { Avatar } from "../../components/Avatar";
 import { HarnessIcon } from "../../components/HarnessIcon";
+import { PresenceDot, TransportPill } from "../../components/TelemetryBadges";
+import { useNowTick } from "../../lib/hooks";
 
 interface ContactSidebarProps {
   agents: TopologyAgent[];
   categories: Category[];
+  activeCategoryId?: string;
+  onSelectCategory?: (categoryId: string) => void;
   onAssign: (agentId: string, categoryId: string) => Promise<void>;
   onCreate: (name: string) => Promise<void>;
   onRename: (categoryId: string, name: string) => Promise<void>;
@@ -25,6 +29,8 @@ interface ContactSidebarProps {
 export function ContactSidebar({
   agents,
   categories,
+  activeCategoryId = "all",
+  onSelectCategory,
   onAssign,
   onCreate,
   onRename,
@@ -32,6 +38,7 @@ export function ContactSidebar({
   onMoveMenu,
   onClose,
 }: ContactSidebarProps): React.JSX.Element {
+  const nowMs = useNowTick(30_000);
   const [creating, setCreating] = useState(false);
   const [createDraft, setCreateDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -93,7 +100,12 @@ export function ContactSidebar({
             <Plus size={16} />
           </button>
           {onClose ? (
-            <button type="button" className="icon-button mobile-close" aria-label="Close contacts" onClick={onClose}>
+            <button
+              type="button"
+              className="icon-button mobile-close"
+              aria-label="Close contacts"
+              onClick={onClose}
+            >
               <X size={16} />
             </button>
           ) : null}
@@ -116,6 +128,7 @@ export function ContactSidebar({
                 setCreateDraft("");
               }
             }}
+            placeholder="Category name"
             aria-label="Category name"
           />
           <button
@@ -151,10 +164,13 @@ export function ContactSidebar({
             )
             .sort((left, right) => left.name.localeCompare(right.name));
           const isEditing = editingId === category.id;
+          const isFiltered = activeCategoryId === category.id;
           return (
             <section
               key={category.id}
-              className={`contact-group${dragOverId === category.id ? " is-drop-target" : ""}`}
+              className={`contact-group${dragOverId === category.id ? " is-drop-target" : ""}${
+                isFiltered ? " is-filtered" : ""
+              }`}
               onDragOver={(event) => {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
@@ -208,8 +224,21 @@ export function ContactSidebar({
                   </div>
                 ) : (
                   <>
-                    <span className="category-name">{category.name}</span>
-                    <span className="category-count">{members.length}</span>
+                    <button
+                      type="button"
+                      className="category-filter-trigger"
+                      title={
+                        isFiltered
+                          ? "Show all categories on graph"
+                          : `Filter graph to ${category.name}`
+                      }
+                      onClick={() =>
+                        onSelectCategory?.(isFiltered ? "all" : category.id)
+                      }
+                    >
+                      <span className="category-name">{category.name}</span>
+                      <span className="category-count">{members.length}</span>
+                    </button>
                     {!category.locked ? (
                       <span className="category-actions">
                         <button
@@ -254,9 +283,15 @@ export function ContactSidebar({
                       setDragOverId(null);
                     }}
                   >
-                    <Avatar avatar={agent.avatar} size={28} alt={agent.name} />
+                    <div className="contact-row-avatar">
+                      <Avatar avatar={agent.avatar} size={28} alt={agent.name} />
+                      <PresenceDot lastSeenAt={agent.lastSeenAt} nowMs={nowMs} overlay />
+                    </div>
                     <div className="contact-row-text">
-                      <span className="contact-row-name">{agent.name}</span>
+                      <div className="contact-row-top">
+                        <span className="contact-row-name">{agent.name}</span>
+                        <TransportPill transport={agent.lastTransport} compact />
+                      </div>
                       <span className="contact-row-task">
                         <HarnessIcon harness={agent.harness} size={10} />
                         <span className="contact-row-task-text">{agent.task}</span>

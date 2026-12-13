@@ -5,16 +5,20 @@ import {
   useRef,
   useState,
 } from "react";
-import { Maximize2, Minus, Plus } from "lucide-react";
+import { LayoutGrid, Maximize2, Minus, Plus } from "lucide-react";
 import type { TopologyAgent, TopologyEdge } from "../../types";
 import { Avatar } from "../../components/Avatar";
 import { HiveMark } from "../../components/HiveMark";
-import { avatarUrl } from "../../lib/format";
+import { PresencePill, TransportPill } from "../../components/TelemetryBadges";
+import { avatarUrl, getAgentPresence } from "../../lib/format";
+import { useNowTick } from "../../lib/hooks";
 
 interface GraphViewProps {
   agents: TopologyAgent[];
   edges: TopologyEdge[];
   selectedEdgeId: string | null;
+  fitNonce?: number;
+  onAutoLayout?: () => void;
   onConnect: (a: string, b: string) => Promise<boolean>;
   onEdgeClick: (edge: TopologyEdge) => void;
   onEdgeMenu: (edge: TopologyEdge, x: number, y: number) => void;
@@ -38,11 +42,14 @@ export function GraphView({
   agents,
   edges,
   selectedEdgeId,
+  fitNonce = 0,
+  onAutoLayout,
   onConnect,
   onEdgeClick,
   onEdgeMenu,
   onPositionsChange,
 }: GraphViewProps): React.JSX.Element {
+  const nowMs = useNowTick(30_000);
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [positions, setPositions] = useState<Record<string, Point>>(() =>
@@ -84,8 +91,9 @@ export function GraphView({
       if (draggingNodeRef.current) return current;
       const next: Record<string, Point> = {};
       for (const agent of agents) {
-        next[agent.sessionId] = current[agent.sessionId] ?? agent.graph;
+        next[agent.sessionId] = agent.graph;
       }
+      positionsRef.current = next;
       return next;
     });
     setPendingSourceId((current) =>
@@ -93,29 +101,34 @@ export function GraphView({
     );
   }, [agents]);
 
-  const fitView = useCallback(() => {
-    const current = positionsRef.current;
-    const points = Object.values(current);
-    if (points.length === 0 || size.width === 0 || size.height === 0) {
-      setPan({ x: size.width / 2, y: size.height / 2 });
-      setZoom(1);
-      return;
-    }
+  const fitView = useCallback(
+    (overridePositions?: Record<string, Point>) => {
+      const current = overridePositions ?? positionsRef.current;
+      const points = agents
+        .map((agent) => current[agent.sessionId] ?? agent.graph)
+        .filter((point): point is Point => Boolean(point));
+      if (points.length === 0 || size.width === 0 || size.height === 0) {
+        setPan({ x: size.width / 2, y: size.height / 2 });
+        setZoom(1);
+        return;
+      }
 
-    const minX = Math.min(...points.map((point) => point.x)) - 90;
-    const maxX = Math.max(...points.map((point) => point.x)) + 90;
-    const minY = Math.min(...points.map((point) => point.y)) - 90;
-    const maxY = Math.max(...points.map((point) => point.y)) + 120;
-    const scale = clamp(
-      Math.min(size.width / (maxX - minX), size.height / (maxY - minY)),
-      MIN_ZOOM,
-      1.25,
-    );
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    setZoom(scale);
-    setPan({ x: size.width / 2 - centerX * scale, y: size.height / 2 - centerY * scale });
-  }, [size.height, size.width]);
+      const minX = Math.min(...points.map((point) => point.x)) - 110;
+      const maxX = Math.max(...points.map((point) => point.x)) + 110;
+      const minY = Math.min(...points.map((point) => point.y)) - 115;
+      const maxY = Math.max(...points.map((point) => point.y)) + 130;
+      const scale = clamp(
+        Math.min(size.width / Math.max(1, maxX - minX), size.height / Math.max(1, maxY - minY)),
+        MIN_ZOOM,
+        1.25,
+      );
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      setZoom(scale);
+      setPan({ x: size.width / 2 - centerX * scale, y: size.height / 2 - centerY * scale });
+    },
+    [agents, size.height, size.width],
+  );
 
   useLayoutEffect(() => {
     if (!hasFittedRef.current && size.width > 0 && size.height > 0 && agents.length > 0) {
@@ -123,6 +136,14 @@ export function GraphView({
       fitView();
     }
   }, [agents.length, fitView, size.height, size.width]);
+
+  const prevFitNonceRef = useRef(fitNonce);
+  useEffect(() => {
+    if (fitNonce !== prevFitNonceRef.current) {
+      prevFitNonceRef.current = fitNonce;
+      fitView();
+    }
+  }, [fitNonce, fitView]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -217,7 +238,7 @@ export function GraphView({
         setHoveredAgentId(null);
       }
       if (!moved) return;
-      latest = { x: startPosition.x + dx, y: startPosition.y + dy };
+      latest = { x: Math.round(startPosition.x + dx), y: Math.round(startPosition.y + dy) };
       setPositions((current) => ({ ...current, [agent.sessionId]: latest }));
     };
 
@@ -293,8 +314,8 @@ export function GraphView({
     const screenX = pan.x + hoveredPosition.x * zoom;
     const screenY = pan.y + hoveredPosition.y * zoom;
     return {
-      left: clamp(screenX + 54, 12, Math.max(12, size.width - 274)),
-      top: clamp(screenY - 48, 12, Math.max(12, size.height - 220)),
+      left: clamp(screenX + 54, 12, Math.max(12, size.width - 284)),
+      top: clamp(screenY - 48, 12, Math.max(12, size.height - 245)),
     };
   })();
 
@@ -319,7 +340,13 @@ export function GraphView({
       }}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <svg width={size.width} height={size.height} className="graph-svg" role="img" aria-label="Agent topology">
+      <svg
+        width={size.width}
+        height={size.height}
+        className="graph-svg"
+        role="img"
+        aria-label="Agent topology"
+      >
         <defs>
           {agents.map((agent) => (
             <clipPath id={`clip-${agent.sessionId}`} key={agent.sessionId}>
@@ -340,10 +367,10 @@ export function GraphView({
               const second = positions[edge.b];
               if (!first || !second) return null;
               const active = selectedEdgeId === edge.id || hoveredEdgeId === edge.id;
+              const hasUnread = edge.unreadCount > 0;
+              const hasTraffic = edge.messageCount > 0;
               const midX = (first.x + second.x) / 2;
               const midY = (first.y + second.y) / 2;
-              const badgeX = midX;
-              const badgeY = midY;
               return (
                 <g key={edge.id} className="graph-edge">
                   <line
@@ -351,13 +378,31 @@ export function GraphView({
                     y1={first.y}
                     x2={second.x}
                     y2={second.y}
-                    className={`edge-line${active ? " is-active" : ""}`}
+                    className={`edge-line${active ? " is-active" : ""}${
+                      hasUnread ? " has-unread" : ""
+                    }`}
                   />
-                  <circle cx={midX} cy={midY} r="3.2" className={`edge-dot${active ? " is-active" : ""}`} />
-                  {edge.unreadCount > 0 ? (
+                  {hasUnread || hasTraffic ? (
+                    <line
+                      x1={first.x}
+                      y1={first.y}
+                      x2={second.x}
+                      y2={second.y}
+                      className={`edge-pulse${hasUnread ? " is-unread" : " is-traffic"}`}
+                      pointerEvents="none"
+                    />
+                  ) : null}
+                  <circle
+                    cx={midX}
+                    cy={midY}
+                    r="3.2"
+                    className={`edge-dot${active || hasUnread ? " is-active" : ""}`}
+                  />
+                  {hasUnread ? (
                     <g className="edge-badge" pointerEvents="none">
-                      <circle cx={badgeX} cy={badgeY} r="10" />
-                      <text x={badgeX} y={badgeY} textAnchor="middle" dominantBaseline="central">
+                      <circle cx={midX} cy={midY} r="14" className="edge-badge-pulse" />
+                      <circle cx={midX} cy={midY} r="10" className="edge-badge-core" />
+                      <text x={midX} y={midY} textAnchor="middle" dominantBaseline="central">
                         {edge.unreadCount > 99 ? "99+" : edge.unreadCount}
                       </text>
                     </g>
@@ -370,7 +415,9 @@ export function GraphView({
                     className="edge-hit"
                     onPointerDown={(event) => event.stopPropagation()}
                     onPointerEnter={() => setHoveredEdgeId(edge.id)}
-                    onPointerLeave={() => setHoveredEdgeId((current) => (current === edge.id ? null : current))}
+                    onPointerLeave={() =>
+                      setHoveredEdgeId((current) => (current === edge.id ? null : current))
+                    }
                     onClick={(event) => {
                       event.stopPropagation();
                       if (pendingSourceRef.current) {
@@ -406,6 +453,8 @@ export function GraphView({
             const isSource = pendingSourceId === agent.sessionId;
             const isTarget =
               Boolean(pendingSourceId) && hoveredAgentId === agent.sessionId && !isSource;
+            const presence = getAgentPresence(agent.lastSeenAt, nowMs);
+            const transport = agent.lastTransport;
             return (
               <g
                 key={agent.sessionId}
@@ -440,6 +489,25 @@ export function GraphView({
                   clipPath={`url(#clip-${agent.sessionId})`}
                   preserveAspectRatio="xMidYMid slice"
                 />
+                {transport ? (
+                  <g
+                    className={`node-transport-tag is-${transport}`}
+                    transform="translate(21 -23)"
+                    pointerEvents="none"
+                  >
+                    <rect x="-15" y="-6.5" width="30" height="13" rx="6.5" />
+                    <text x="0" y="0.4" textAnchor="middle" dominantBaseline="central">
+                      {transport === "ssh" ? "SSH" : "HTTP"}
+                    </text>
+                  </g>
+                ) : null}
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="5.2"
+                  className={`node-presence is-${presence.state}`}
+                  pointerEvents="none"
+                />
                 <text className="node-name" textAnchor="middle" y="54">
                   {agent.name}
                 </text>
@@ -455,7 +523,7 @@ export function GraphView({
       {agents.length === 0 ? (
         <div className="graph-empty">
           <HiveMark size={30} />
-          <p>No agents yet.</p>
+          <p>No matching agents.</p>
         </div>
       ) : null}
 
@@ -467,6 +535,10 @@ export function GraphView({
               <strong>{hoveredAgent.name}</strong>
               <span>{hoveredAgent.task}</span>
             </div>
+          </div>
+          <div className="graph-tooltip-badges">
+            <PresencePill lastSeenAt={hoveredAgent.lastSeenAt} nowMs={nowMs} showRelative />
+            <TransportPill transport={hoveredAgent.lastTransport} compact />
           </div>
           <dl>
             <div>
@@ -486,13 +558,42 @@ export function GraphView({
       ) : null}
 
       <div className="graph-controls">
-        <button type="button" className="graph-control" onClick={fitView} title="Fit graph" aria-label="Fit graph">
+        {onAutoLayout ? (
+          <button
+            type="button"
+            className="graph-control"
+            onClick={onAutoLayout}
+            title="Auto-layout by category"
+            aria-label="Auto-layout graph"
+          >
+            <LayoutGrid size={15} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="graph-control"
+          onClick={() => fitView()}
+          title="Fit to view"
+          aria-label="Fit graph to view"
+        >
           <Maximize2 size={15} />
         </button>
-        <button type="button" className="graph-control" onClick={() => changeZoom(1.2)} title="Zoom in" aria-label="Zoom in">
+        <button
+          type="button"
+          className="graph-control"
+          onClick={() => changeZoom(1.2)}
+          title="Zoom in"
+          aria-label="Zoom in"
+        >
           <Plus size={15} />
         </button>
-        <button type="button" className="graph-control" onClick={() => changeZoom(1 / 1.2)} title="Zoom out" aria-label="Zoom out">
+        <button
+          type="button"
+          className="graph-control"
+          onClick={() => changeZoom(1 / 1.2)}
+          title="Zoom out"
+          aria-label="Zoom out"
+        >
           <Minus size={15} />
         </button>
       </div>
@@ -500,7 +601,7 @@ export function GraphView({
       <div className={`graph-hint${pendingSourceId ? " is-active" : ""}`} aria-live="polite">
         {pendingSourceId
           ? `Click another agent to connect to ${pendingAgent?.name ?? "this agent"}. Esc cancels.`
-          : "Double-click an agent to start a connection."}
+          : "Double-click an agent to connect · Click an edge to audit peer messages."}
       </div>
     </div>
   );

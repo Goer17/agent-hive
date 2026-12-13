@@ -4,6 +4,7 @@ import type { Message, TopologyAgent, TopologyEdge } from "../../types";
 import { api } from "../../api/client";
 import { FileAttachment } from "../../components/FileAttachment";
 import { Markdown } from "../../components/Markdown";
+import { TransportPill } from "../../components/TelemetryBadges";
 import { formatTimestamp, pairKey } from "../../lib/format";
 import { useSseEvent } from "../../lib/hooks";
 import { toast } from "../../lib/toast";
@@ -93,18 +94,25 @@ export function EdgeConversationPanel({
   }
 
   return (
-    <section className="edge-panel" aria-label={`Conversation between ${firstName} and ${secondName}`}>
+    <section
+      className="edge-panel"
+      aria-label={`Conversation between ${firstName} and ${secondName}`}
+    >
       <header className="edge-panel-header">
         <span className="edge-panel-icon">
           <Link2 size={15} />
         </span>
         <div className="edge-panel-title">
-          <h2>
-            {firstName}
-            <span> ↔ </span>
-            {secondName}
-          </h2>
-          <p>{messages.length} {messages.length === 1 ? "message" : "messages"}</p>
+          <div className="edge-panel-peers">
+            <h2>{firstName}</h2>
+            <TransportPill transport={first?.lastTransport} compact />
+            <span className="edge-arrow">↔</span>
+            <h2>{secondName}</h2>
+            <TransportPill transport={second?.lastTransport} compact />
+          </div>
+          <p>
+            {messages.length} {messages.length === 1 ? "message" : "messages"} · peer-to-peer audit
+          </p>
         </div>
         <button
           type="button"
@@ -127,14 +135,23 @@ export function EdgeConversationPanel({
           </div>
         ) : null}
         {!loading && messages.length === 0 ? (
-          <p className="empty-note centered">No messages yet.</p>
+          <p className="empty-note centered">No peer messages yet.</p>
         ) : null}
         {messages.map((message) => {
           const files = message.files?.length ? message.files : message.file ? [message.file] : [];
+          const sender =
+            message.from.agentId === first?.sessionId
+              ? first
+              : message.from.agentId === second?.sessionId
+                ? second
+                : null;
           return (
             <article key={message.id} className="edge-message">
               <div className="edge-message-meta">
-                <span>{message.from.name}</span>
+                <span className="edge-message-sender">
+                  <span>{message.from.name}</span>
+                  <TransportPill transport={sender?.lastTransport} compact />
+                </span>
                 <span className="edge-message-state">
                   <time dateTime={message.createdAt}>{formatTimestamp(message.createdAt)}</time>
                   <span className={`message-read${message.read ? " is-read" : ""}`}>
@@ -146,7 +163,12 @@ export function EdgeConversationPanel({
                 {files.length > 0 ? (
                   <div className="edge-message-files">
                     {files.map((file) => (
-                      <FileAttachment key={file.id} file={file} compact onMediaLoad={handleMediaLoad} />
+                      <FileAttachment
+                        key={file.id}
+                        file={file}
+                        compact
+                        onMediaLoad={handleMediaLoad}
+                      />
                     ))}
                   </div>
                 ) : null}
