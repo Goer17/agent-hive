@@ -1,14 +1,19 @@
 import type {
   Agent,
+  AuditEvent,
+  AuthorizedSshKey,
+  CreateTokenInput,
   EdgeMessagesResponse,
   EmailNotificationSettings,
   EmailSettingsInput,
-  UploadSettings,
   GeneratedToken,
   Message,
+  PublicSshSettings,
   PublicToken,
+  SshSettingsInput,
   Topology,
   TopologyEdge,
+  UploadSettings,
 } from "../types";
 
 export class ApiError extends Error {
@@ -68,6 +73,10 @@ export const api = {
       method: "POST",
       body: { accessToken },
     }),
+  rotateAccessToken: () =>
+    request<{ token: string }>("/api/auth/rotate-token", {
+      method: "POST",
+    }),
 
   agents: async () =>
     (await request<{ agents: Agent[] }>("/api/agents")).agents,
@@ -80,10 +89,13 @@ export const api = {
       emailNotifications?: boolean;
       categoryId?: string;
     },
-  ) => (await request<{ agent: Agent }>(`/api/agents/${id}`, {
-    method: "PATCH",
-    body: update,
-  })).agent,
+  ) =>
+    (
+      await request<{ agent: Agent }>(`/api/agents/${id}`, {
+        method: "PATCH",
+        body: update,
+      })
+    ).agent,
   deleteAgent: (id: string) =>
     request<{ deleted: boolean }>(`/api/agents/${id}`, { method: "DELETE" }),
   reorderAgents: (order: string[]) =>
@@ -142,8 +154,10 @@ export const api = {
 
   tokens: async () =>
     (await request<{ tokens: PublicToken[] }>("/api/tokens")).tokens,
-  createToken: (note = "") =>
-    request<GeneratedToken>("/api/tokens", { method: "POST", body: { note } }),
+  createToken: (input: string | CreateTokenInput = {}) => {
+    const body: CreateTokenInput = typeof input === "string" ? { note: input } : input;
+    return request<GeneratedToken>("/api/tokens", { method: "POST", body });
+  },
   updateTokenNote: (id: string, note: string) =>
     request<{ token: PublicToken }>(`/api/tokens/${id}`, {
       method: "PATCH",
@@ -155,22 +169,55 @@ export const api = {
   uploadSettings: async () =>
     (await request<{ settings: UploadSettings }>("/api/settings/uploads")).settings,
   updateUploadSettings: async (settings: UploadSettings) =>
-    (await request<{ settings: UploadSettings }>("/api/settings/uploads", {
-      method: "PUT",
-      body: settings,
-    })).settings,
+    (
+      await request<{ settings: UploadSettings }>("/api/settings/uploads", {
+        method: "PUT",
+        body: settings,
+      })
+    ).settings,
 
   emailSettings: async () =>
     (await request<{ settings: EmailNotificationSettings }>("/api/settings/email"))
       .settings,
   updateEmailSettings: async (settings: EmailSettingsInput) =>
-    (await request<{ settings: EmailNotificationSettings }>("/api/settings/email", {
-      method: "PUT",
-      body: settings,
-    })).settings,
+    (
+      await request<{ settings: EmailNotificationSettings }>("/api/settings/email", {
+        method: "PUT",
+        body: settings,
+      })
+    ).settings,
   testEmailSettings: (settings: EmailSettingsInput) =>
     request<{ sent: boolean }>("/api/settings/email/test", {
       method: "POST",
       body: settings,
     }),
+
+  sshSettings: async () =>
+    (await request<{ ssh: PublicSshSettings }>("/api/settings/ssh")).ssh,
+  updateSshSettings: async (input: SshSettingsInput) =>
+    (
+      await request<{ ssh: PublicSshSettings }>("/api/settings/ssh", {
+        method: "PUT",
+        body: input,
+      })
+    ).ssh,
+  addSshKey: (input: { label: string; publicKey: string }) =>
+    request<{ key: AuthorizedSshKey; ssh: PublicSshSettings }>("/api/settings/ssh/keys", {
+      method: "POST",
+      body: input,
+    }),
+  deleteSshKey: (id: string) =>
+    request<{ ok: boolean; ssh: PublicSshSettings }>(
+      `/api/settings/ssh/keys/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+  rotateSshHostKey: async () =>
+    (
+      await request<{ ssh: PublicSshSettings }>("/api/settings/ssh/rotate-host-key", {
+        method: "POST",
+      })
+    ).ssh,
+
+  auditEvents: async () =>
+    (await request<{ events: AuditEvent[] }>("/api/settings/audit")).events,
 };

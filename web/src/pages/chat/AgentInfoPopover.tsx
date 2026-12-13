@@ -5,7 +5,10 @@ import { api, ApiError } from "../../api/client";
 import { Avatar } from "../../components/Avatar";
 import { HarnessIcon } from "../../components/HarnessIcon";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { PresencePill, TransportPill } from "../../components/TelemetryBadges";
+import { formatTimestamp } from "../../lib/format";
 import { harnessLabel } from "../../lib/harness";
+import { useNowTick } from "../../lib/hooks";
 import { toast } from "../../lib/toast";
 
 interface AgentInfoPopoverProps {
@@ -21,6 +24,7 @@ export function AgentInfoPopover({
   onUpdated,
   onDeleted,
 }: AgentInfoPopoverProps): React.JSX.Element {
+  const nowMs = useNowTick(30_000);
   const [editingTask, setEditingTask] = useState(false);
   const [taskDraft, setTaskDraft] = useState(agent.task);
   const [saving, setSaving] = useState(false);
@@ -71,7 +75,10 @@ export function AgentInfoPopover({
         <header className="agent-info-header">
           <Avatar avatar={agent.avatar} size={48} alt={agent.name} />
           <div className="agent-info-title">
-            <h2>{agent.name}</h2>
+            <div className="agent-info-badges">
+              <h2>{agent.name}</h2>
+              <TransportPill transport={agent.lastTransport} compact />
+            </div>
             <p>{agent.task}</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
@@ -80,6 +87,32 @@ export function AgentInfoPopover({
         </header>
 
         <dl className="agent-fields">
+          <div className="agent-field">
+            <dt>presence</dt>
+            <dd className="agent-telemetry-dd">
+              <PresencePill lastSeenAt={agent.lastSeenAt} nowMs={nowMs} showRelative />
+              {agent.lastSeenAt ? (
+                <span className="agent-seen-ts">{formatTimestamp(agent.lastSeenAt)}</span>
+              ) : null}
+            </dd>
+          </div>
+          <div className="agent-field">
+            <dt>transport</dt>
+            <dd className="agent-telemetry-dd">
+              {agent.lastTransport ? (
+                <>
+                  <TransportPill transport={agent.lastTransport} />
+                  <span className="agent-seen-ts">
+                    {agent.lastTransport === "ssh"
+                      ? "Ed25519 SSH channel"
+                      : "HTTP / HTTPS endpoint"}
+                  </span>
+                </>
+              ) : (
+                <span className="agent-seen-ts">No active transport yet</span>
+              )}
+            </dd>
+          </div>
           <div className="agent-field">
             <dt>host</dt>
             <dd>{agent.host}</dd>

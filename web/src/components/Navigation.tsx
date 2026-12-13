@@ -1,4 +1,4 @@
-import { MessageSquare, Settings, Share2 } from "lucide-react";
+import { MessageSquare, Search, Settings, Share2 } from "lucide-react";
 import { HiveMark } from "./HiveMark";
 
 export type View = "chat" | "topology" | "settings";
@@ -6,6 +6,7 @@ export type View = "chat" | "topology" | "settings";
 interface NavigationProps {
   view: View;
   onChange: (view: View) => void;
+  onOpenPalette?: () => void;
 }
 
 const items: Array<{ id: View; label: string; icon: typeof MessageSquare }> = [
@@ -14,7 +15,7 @@ const items: Array<{ id: View; label: string; icon: typeof MessageSquare }> = [
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
-export function NavRail({ view, onChange }: NavigationProps): React.JSX.Element {
+export function NavRail({ view, onChange, onOpenPalette }: NavigationProps): React.JSX.Element {
   return (
     <aside className="nav-rail" aria-label="Primary">
       <div className="nav-logo" title="agent hive">
@@ -39,6 +40,18 @@ export function NavRail({ view, onChange }: NavigationProps): React.JSX.Element 
         })}
       </nav>
       <div className="nav-spacer" />
+      {onOpenPalette ? (
+        <button
+          type="button"
+          className="nav-cmdk-trigger"
+          onClick={onOpenPalette}
+          title="Command palette (⌘K / Ctrl+K)"
+          aria-label="Open command palette"
+        >
+          <Search size={14} strokeWidth={2} />
+          <span>⌘K</span>
+        </button>
+      ) : null}
       <div className="nav-signature" aria-hidden="true">
         <span />
       </div>
@@ -46,7 +59,7 @@ export function NavRail({ view, onChange }: NavigationProps): React.JSX.Element 
   );
 }
 
-export function BottomNav({ view, onChange }: NavigationProps): React.JSX.Element {
+export function BottomNav({ view, onChange, onOpenPalette }: NavigationProps): React.JSX.Element {
   return (
     <nav className="bottom-nav" aria-label="Primary">
       {items.map((item) => {
@@ -65,6 +78,17 @@ export function BottomNav({ view, onChange }: NavigationProps): React.JSX.Elemen
           </button>
         );
       })}
+      {onOpenPalette ? (
+        <button
+          type="button"
+          className="bottom-nav-button"
+          onClick={onOpenPalette}
+          aria-label="Command palette"
+        >
+          <Search size={19} strokeWidth={1.8} />
+          <span>⌘K</span>
+        </button>
+      ) : null}
     </nav>
   );
 }

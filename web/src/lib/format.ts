@@ -1,3 +1,75 @@
+export type PresenceState = "online" | "idle" | "offline";
+
+export interface AgentPresence {
+  state: PresenceState;
+  label: "Online" | "Idle" | "Offline";
+  relative: string;
+}
+
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+const IDLE_WINDOW_MS = 15 * 60 * 1000;
+
+export function getAgentPresence(
+  lastSeenAt: string | null | undefined,
+  nowMs = Date.now(),
+): AgentPresence {
+  if (!lastSeenAt) {
+    return { state: "offline", label: "Offline", relative: "never seen" };
+  }
+  const timestamp = Date.parse(lastSeenAt);
+  if (!Number.isFinite(timestamp)) {
+    return { state: "offline", label: "Offline", relative: "unknown" };
+  }
+  const diffMs = Math.max(0, nowMs - timestamp);
+  const relative = formatRelativeAge(diffMs);
+  if (diffMs <= ONLINE_WINDOW_MS) {
+    return { state: "online", label: "Online", relative };
+  }
+  if (diffMs <= IDLE_WINDOW_MS) {
+    return { state: "idle", label: "Idle", relative };
+  }
+  return { state: "offline", label: "Offline", relative };
+}
+
+export function formatRelativeAge(diffMs: number): string {
+  const seconds = Math.floor(diffMs / 1000);
+  if (seconds < 15) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+export function formatExpiryBadge(
+  expiresAt: string | null | undefined,
+  nowMs = Date.now(),
+): { label: string; expired: boolean; soon: boolean } {
+  if (!expiresAt) {
+    return { label: "No expiry", expired: false, soon: false };
+  }
+  const target = Date.parse(expiresAt);
+  if (!Number.isFinite(target)) {
+    return { label: "No expiry", expired: false, soon: false };
+  }
+  const remaining = target - nowMs;
+  if (remaining <= 0) {
+    return { label: "Expired", expired: true, soon: false };
+  }
+  const minutes = Math.ceil(remaining / 60_000);
+  if (minutes < 60) {
+    return { label: `Exp ${minutes}m`, expired: false, soon: true };
+  }
+  const hours = Math.ceil(remaining / 3_600_000);
+  if (hours <= 48) {
+    return { label: `Exp ${hours}h`, expired: false, soon: hours <= 3 };
+  }
+  const days = Math.ceil(remaining / 86_400_000);
+  return { label: `Exp ${days}d`, expired: false, soon: false };
+}
+
 export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   const pad = (value: number): string => String(value).padStart(2, "0");
