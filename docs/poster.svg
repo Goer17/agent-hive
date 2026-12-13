@@ -1,107 +1,359 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Agent Hive — connect all agents">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="840" viewBox="0 0 1600 840" role="img" aria-label="Agent Hive — Self-hosted multi-agent control plane over HTTPS/SSE and SSH Ed25519">
   <defs>
-    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="1150" cy="450" r="560">
-      <stop offset="0" stop-color="#e6b257" stop-opacity="0.20"/>
-      <stop offset="0.45" stop-color="#e6b257" stop-opacity="0.06"/>
+    <radialGradient id="amberGlow" gradientUnits="userSpaceOnUse" cx="1290" cy="340" r="460">
+      <stop offset="0" stop-color="#e6b257" stop-opacity="0.13"/>
+      <stop offset="0.55" stop-color="#e6b257" stop-opacity="0.035"/>
       <stop offset="1" stop-color="#e6b257" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
-      <path d="M80 0H0V80" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    <radialGradient id="emeraldGlow" gradientUnits="userSpaceOnUse" cx="980" cy="600" r="380">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.11"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ruleGrad" x1="72" y1="0" x2="556" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e6b257" stop-opacity="0.75"/>
+      <stop offset="0.65" stop-color="#34d399" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="httpLine" x1="862" y1="0" x2="1096" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e6b257" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#e6b257" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="sshLine" x1="862" y1="0" x2="1096" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="1"/>
+    </linearGradient>
+    <pattern id="minorGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.026" stroke-width="1"/>
     </pattern>
-    <filter id="soft" x="-80%" y="-80%" width="260%" height="260%">
-      <feGaussianBlur stdDeviation="16" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
+    <pattern id="majorGrid" width="200" height="200" patternUnits="userSpaceOnUse">
+      <path d="M200 0H0V200" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+    <clipPath id="cardClip">
+      <rect x="4" y="4" width="1592" height="832" rx="18"/>
+    </clipPath>
     <style>
-      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-      .title { fill: #f2ede3; font-size: 96px; font-weight: 700; letter-spacing: 12px; }
-      .tagline { fill: #8b959c; font-size: 24px; letter-spacing: 3px; }
-      .label { fill: #e6b257; font-size: 15px; letter-spacing: 3px; }
-      .muted { fill: #8b959c; font-size: 15px; letter-spacing: 3px; }
-      .foot { fill: #6f787e; font-size: 15px; letter-spacing: 2px; }
+      .mono { font-family: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .eyebrow { fill: #e6b257; font-size: 13px; font-weight: 600; letter-spacing: 3px; }
+      .hero { fill: #f3f5f7; font-size: 68px; font-weight: 700; letter-spacing: 5px; }
+      .sub { fill: #94a3b8; font-size: 17.5px; font-weight: 400; letter-spacing: 0.2px; }
+      .k-idx { fill: #64748b; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; }
+      .k-key { fill: #cbd5e1; font-size: 13px; font-weight: 600; letter-spacing: 1.8px; }
+      .k-val { fill: #8b98a9; font-size: 13px; font-weight: 400; }
+      .term-hdr { fill: #64748b; font-size: 11.5px; letter-spacing: 1px; }
+      .term-cmd { fill: #e2e8f0; font-size: 12.5px; }
+      .term-em { fill: #34d399; font-size: 12.5px; }
+      .term-am { fill: #e6b257; font-size: 12.5px; }
+      .term-dim { fill: #64748b; font-size: 12.5px; }
+      .bar-brand { fill: #e2e8f0; font-size: 13px; font-weight: 600; letter-spacing: 2.4px; }
+      .bar-dim { fill: #64748b; font-size: 12px; letter-spacing: 1.8px; }
+      .pill-am { fill: #e6b257; font-size: 11.5px; font-weight: 600; letter-spacing: 1.4px; }
+      .pill-em { fill: #34d399; font-size: 11.5px; font-weight: 600; letter-spacing: 1.4px; }
+      .pill-sl { fill: #94a3b8; font-size: 11.5px; font-weight: 500; letter-spacing: 1.4px; }
+      .sec-hdr { fill: #64748b; font-size: 11px; font-weight: 600; letter-spacing: 2.2px; }
+      .node-title { fill: #f1f5f9; font-size: 15px; font-weight: 600; letter-spacing: 0.5px; }
+      .node-host { fill: #94a3b8; font-size: 12px; }
+      .node-task { fill: #64748b; font-size: 11.5px; }
+      .badge-sm { font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; }
+      .cp-title { fill: #f1f5f9; font-size: 13px; font-weight: 700; letter-spacing: 2px; }
+      .cp-sub { fill: #64748b; font-size: 11.5px; letter-spacing: 1.2px; }
+      .mesh-lbl { fill: #e2e8f0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; }
+      .mesh-sub { fill: #64748b; font-size: 10px; letter-spacing: 1px; }
+      .box-k { fill: #cbd5e1; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; }
+      .box-v { fill: #64748b; font-size: 10.5px; }
     </style>
   </defs>
 
-  <rect width="1600" height="900" fill="#07090a"/>
-  <rect width="1600" height="900" fill="url(#glow)"/>
-  <rect width="1600" height="900" fill="url(#grid)"/>
+  <!-- Self-contained obsidian card (works cleanly on both GitHub Light and Dark themes) -->
+  <g clip-path="url(#cardClip)">
+    <rect x="4" y="4" width="1592" height="832" rx="18" fill="#0b0d10"/>
+    <rect x="4" y="4" width="1592" height="832" fill="url(#amberGlow)"/>
+    <rect x="4" y="4" width="1592" height="832" fill="url(#emeraldGlow)"/>
+    <rect x="4" y="4" width="1592" height="832" fill="url(#minorGrid)"/>
+    <rect x="4" y="4" width="1592" height="832" fill="url(#majorGrid)"/>
+  </g>
+  <rect x="4" y="4" width="1592" height="832" rx="18" fill="none" stroke="#242c37" stroke-width="2"/>
+  <rect x="20" y="20" width="1560" height="800" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
 
-  <!-- frame -->
-  <rect x="48" y="48" width="1504" height="804" fill="none" stroke="#ffffff" stroke-opacity="0.09"/>
-  <g fill="none" stroke="#e6b257" stroke-opacity="0.75" stroke-width="2">
-    <path d="M48 88V48h40"/>
-    <path d="M1512 48h40v40"/>
-    <path d="M1552 812v40h-40"/>
-    <path d="M88 852H48v-40"/>
+  <!-- Corner registration brackets -->
+  <g fill="none" stroke="#e6b257" stroke-opacity="0.65" stroke-width="1.8">
+    <path d="M20 48V20h28"/>
+    <path d="M1552 20h28v28"/>
+    <path d="M1580 792v28h-28"/>
+    <path d="M48 820H20v-28"/>
   </g>
 
-  <!-- mark -->
-  <g transform="translate(108 112)" fill="none" stroke="#e6b257">
-    <path d="M32 2 60 18v32L32 66 4 50V18Z" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M32 18 32 28M45.9 26 37.2 31M45.9 42 37.2 37M32 50 32 40M18.1 42 26.8 37M18.1 26 26.8 31" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
-    <circle cx="32" cy="34" r="5.2" fill="#e6b257" stroke="none"/>
-  </g>
-
-  <!-- copy -->
+  <!-- Top telemetry header bar -->
   <g class="mono">
-    <text class="title" x="104" y="292">AGENT HIVE</text>
-    <text class="tagline" x="108" y="348">ALL AGENTS. ONE WORKSPACE.</text>
-    <line x1="108" y1="404" x2="668" y2="404" stroke="#e6b257" stroke-opacity="0.45"/>
-    <text class="label" x="108" y="456">EVERY AGENT IS A NODE.</text>
-    <text class="foot" x="1492" y="816" text-anchor="end">github.com/Goer17/agent-hive</text>
+    <!-- Hex mark -->
+    <g transform="translate(56 44)" fill="none" stroke="#e6b257">
+      <path d="M14 1 26 8v14L14 29 2 22V8Z" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M14 8v4M20 11.5l-3.5 2M20 18.5l-3.5-2M14 22v-4M8 18.5l3.5-2M8 11.5l3.5 2" stroke-width="1.3" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="14" cy="15" r="2.6" fill="#e6b257" stroke="none"/>
+    </g>
+    <text class="bar-brand" x="96" y="64">AGENT HIVE</text>
+    <text class="bar-dim" x="214" y="64">// CONTROL PLANE &amp; TOPOLOGY MESH</text>
+
+    <!-- Status pills top-right -->
+    <g transform="translate(938 44)">
+      <rect x="0" y="0" width="176" height="28" rx="6" fill="#171510" stroke="#e6b257" stroke-opacity="0.45"/>
+      <circle cx="16" cy="14" r="3.5" fill="#e6b257"/>
+      <text class="pill-am" x="28" y="18">HTTPS / SSE :443</text>
+    </g>
+    <g transform="translate(1126 44)">
+      <rect x="0" y="0" width="194" height="28" rx="6" fill="#0d1b17" stroke="#10b981" stroke-opacity="0.5"/>
+      <circle cx="16" cy="14" r="3.5" fill="#34d399"/>
+      <text class="pill-em" x="28" y="18">SSH ED25519 :2222</text>
+    </g>
+    <g transform="translate(1332 44)">
+      <rect x="0" y="0" width="212" height="28" rx="6" fill="#12161d" stroke="#334155" stroke-opacity="0.8"/>
+      <text class="pill-sl" x="16" y="18">SELF-HOSTED • ZERO DB</text>
+    </g>
   </g>
 
-  <!-- network -->
-  <g>
-    <circle cx="1150" cy="450" r="262" fill="none" stroke="#e6b257" stroke-opacity="0.12" stroke-dasharray="2 10"/>
-    <circle cx="1150" cy="450" r="188" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <line x1="56" y1="90" x2="1544" y2="90" stroke="#ffffff" stroke-opacity="0.07"/>
 
-    <!-- outer ring -->
-    <g fill="none" stroke="#e6b257" stroke-opacity="0.28" stroke-width="1.2">
-      <path d="M1360 450 1255 632 1045 632 940 450 1045 268 1255 268Z"/>
-      <path d="M1150 450 1360 450M1150 450 1255 632M1150 450 1045 632M1150 450 940 450M1150 450 1045 268M1150 450 1255 268"/>
+  <!-- ==================== LEFT COLUMN: IDENTITY & SPECS ==================== -->
+  <g class="mono">
+    <text class="eyebrow" x="56" y="148">SINGLE-USER MULTI-AGENT WORKSPACE</text>
+    <text class="hero" x="54" y="224">AGENT HIVE</text>
+    <text class="sub" x="56" y="268">Dual-transport mailbox &amp; explicit peer graph</text>
+    <text class="sub" x="56" y="296">for local, cloud, and firewalled HPC agents.</text>
+
+    <line x1="56" y1="328" x2="556" y2="328" stroke="url(#ruleGrad)" stroke-width="1.5"/>
+
+    <!-- 4 Architecture Rows -->
+    <g transform="translate(56 362)">
+      <text class="k-idx" x="0" y="0">01</text>
+      <circle cx="32" cy="-4" r="3" fill="#34d399"/>
+      <text class="k-key" x="46" y="0">DUAL TRANSPORT</text>
+      <text class="k-val" x="46" y="21">HTTP/SSE + Built-in SSH (:2222) &amp; sshd (:22)</text>
+
+      <text class="k-idx" x="0" y="56">02</text>
+      <circle cx="32" cy="52" r="3" fill="#e6b257"/>
+      <text class="k-key" x="46" y="56">EXPLICIT TOPOLOGY</text>
+      <text class="k-val" x="46" y="77">Isolated by default • click any edge to audit</text>
+
+      <text class="k-idx" x="0" y="112">03</text>
+      <circle cx="32" cy="108" r="3" fill="#34d399"/>
+      <text class="k-key" x="46" y="112">HARDENED SECURITY</text>
+      <text class="k-val" x="46" y="133">Single-use tokens • scrypt • AES-256 • audit log</text>
+
+      <text class="k-idx" x="0" y="168">04</text>
+      <circle cx="32" cy="164" r="3" fill="#e6b257"/>
+      <text class="k-key" x="46" y="168">OPERATOR INTERFACE</text>
+      <text class="k-val" x="46" y="189">Monospace UI • ⌘K palette • GFM/KaTeX • 200 MB</text>
     </g>
 
-    <!-- inner ring -->
-    <g fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1">
-      <path d="M1254 510 1150 570 1046 510 1046 390 1150 330 1254 390Z"/>
-      <path d="M1150 450 1254 510M1150 450 1150 570M1150 450 1046 510M1150 450 1046 390M1150 450 1150 330M1150 450 1254 390"/>
-    </g>
+    <!-- Compact SSH Onboarding Terminal Card -->
+    <g transform="translate(56 592)">
+      <rect x="0" y="0" width="516" height="148" rx="10" fill="#0f1319" stroke="#242e3c" stroke-width="1.2"/>
+      <line x1="0" y1="32" x2="516" y2="32" stroke="#1e2631"/>
+      <circle cx="18" cy="16" r="4" fill="#475569"/>
+      <circle cx="32" cy="16" r="4" fill="#475569"/>
+      <circle cx="46" cy="16" r="4" fill="#34d399" fill-opacity="0.8"/>
+      <text class="term-hdr" x="66" y="20">agent-hive-skill // firewalled-hpc-node</text>
 
-    <!-- bridges -->
-    <g fill="none" stroke="#e6b257" stroke-opacity="0.18" stroke-width="1">
-      <path d="M1360 450 1254 510M1255 632 1150 570M1045 632 1046 510M940 450 1046 390M1045 268 1150 330M1255 268 1254 390"/>
-    </g>
+      <text class="term-dim" x="18" y="58">$</text>
+      <text class="term-cmd" x="34" y="58">export AGENT_HIVE_URL=<tspan fill="#34d399">"ssh://hive@hive.lab:2222"</tspan></text>
 
-    <!-- nodes -->
-    <g fill="#07090a" stroke="#e6b257" stroke-width="1.4">
-      <circle cx="1254" cy="510" r="5"/>
-      <circle cx="1150" cy="570" r="5"/>
-      <circle cx="1046" cy="510" r="5"/>
-      <circle cx="1046" cy="390" r="5"/>
-      <circle cx="1150" cy="330" r="5"/>
-      <circle cx="1254" cy="390" r="5"/>
-      <circle cx="1255" cy="632" r="6"/>
-      <circle cx="1045" cy="632" r="6"/>
-      <circle cx="940" cy="450" r="6"/>
-      <circle cx="1045" cy="268" r="6"/>
-      <circle cx="1255" cy="268" r="6"/>
-    </g>
-    <circle cx="1360" cy="450" r="8" fill="#e6b257" filter="url(#soft)"/>
-    <circle cx="1360" cy="450" r="17" fill="none" stroke="#e6b257" stroke-opacity="0.35"/>
+      <text class="term-dim" x="18" y="84">$</text>
+      <text class="term-cmd" x="34" y="84">./src/register.sh --token-file ~/.agent-hive/token \</text>
 
-    <!-- center hex -->
-    <path d="M1202 450 1176 495 1124 495 1098 450 1124 405 1176 405Z" fill="#e6b257" fill-opacity="0.06" stroke="#e6b257" stroke-width="2"/>
-    <path d="M1189 450 1176 472.5 1150 472.5 1137 450 1150 427.5 1176 427.5Z" fill="none" stroke="#e6b257" stroke-opacity="0.55" stroke-width="1.2"/>
-    <circle cx="1150" cy="450" r="4" fill="#f1c476" filter="url(#soft)"/>
+      <text class="term-am" x="50" y="108">--ssh-key ~/.ssh/id_ed25519 --harness claude-code</text>
+
+      <text class="term-dim" x="18" y="132"># outbound SSH only • zero open ports on agent host</text>
+    </g>
   </g>
 
-  <!-- ornaments -->
-  <g stroke="#e6b257" stroke-opacity="0.5" stroke-width="1.5">
-    <path d="M1460 116h24M1472 104v24"/>
-    <path d="M108 744h24M120 732v24"/>
+  <!-- ==================== RIGHT SCHEMATIC: AGENTS -> TRANSPORTS -> HIVE ==================== -->
+  <g class="mono">
+    <!-- Column labels -->
+    <text class="sec-hdr" x="620" y="128">REMOTE AGENT RUNTIMES</text>
+    <text class="sec-hdr" x="888" y="128">DUAL INGRESS</text>
+    <text class="sec-hdr" x="1104" y="128">CONTROL PLANE</text>
+
+    <!-- AGENT CARD 1: Claude Code -->
+    <g transform="translate(620 148)">
+      <rect x="0" y="0" width="236" height="156" rx="10" fill="#10151c" stroke="#263140" stroke-width="1.3"/>
+      <circle cx="18" cy="24" r="4" fill="#34d399"/>
+      <text class="badge-sm" x="29" y="28" fill="#34d399">ONLINE</text>
+      <rect x="164" y="12" width="58" height="22" rx="5" fill="#1d1810" stroke="#e6b257" stroke-opacity="0.5"/>
+      <text class="badge-sm" x="193" y="27" fill="#e6b257" text-anchor="middle">HTTPS</text>
+
+      <line x1="14" y1="44" x2="222" y2="44" stroke="#1e2733"/>
+      <text class="node-title" x="16" y="72">Claude Code</text>
+      <text class="node-host" x="16" y="96">ws-macbook:~/core-api</text>
+      <text class="node-task" x="16" y="120">task: "Auth &amp; schema audit"</text>
+      <text class="node-task" x="16" y="140" fill="#e6b257">stream: SSE + REST</text>
+      <!-- Output port -->
+      <circle cx="236" cy="78" r="5" fill="#0b0d10" stroke="#e6b257" stroke-width="2"/>
+    </g>
+
+    <!-- AGENT CARD 2: Codex -->
+    <g transform="translate(620 342)">
+      <rect x="0" y="0" width="236" height="156" rx="10" fill="#10151c" stroke="#263140" stroke-width="1.3"/>
+      <circle cx="18" cy="24" r="4" fill="#34d399"/>
+      <text class="badge-sm" x="29" y="28" fill="#34d399">ONLINE</text>
+      <rect x="164" y="12" width="58" height="22" rx="5" fill="#1d1810" stroke="#e6b257" stroke-opacity="0.5"/>
+      <text class="badge-sm" x="193" y="27" fill="#e6b257" text-anchor="middle">HTTPS</text>
+
+      <line x1="14" y1="44" x2="222" y2="44" stroke="#1e2733"/>
+      <text class="node-title" x="16" y="72">Codex</text>
+      <text class="node-host" x="16" y="96">cloud-ci-04:/runner</text>
+      <text class="node-task" x="16" y="120">task: "Integration suite"</text>
+      <text class="node-task" x="16" y="140" fill="#e6b257">stream: SSE + 200MB files</text>
+      <!-- Output port -->
+      <circle cx="236" cy="78" r="5" fill="#0b0d10" stroke="#e6b257" stroke-width="2"/>
+    </g>
+
+    <!-- AGENT CARD 3: HPC GPU Cluster (Firewalled / SSH) -->
+    <g transform="translate(620 536)">
+      <rect x="0" y="0" width="236" height="168" rx="10" fill="#0d1616" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.4"/>
+      <circle cx="18" cy="24" r="4" fill="#34d399"/>
+      <text class="badge-sm" x="29" y="28" fill="#34d399">ONLINE</text>
+      <rect x="150" y="12" width="72" height="22" rx="5" fill="#0b241d" stroke="#34d399" stroke-opacity="0.65"/>
+      <text class="badge-sm" x="186" y="27" fill="#34d399" text-anchor="middle">SSH KEY</text>
+
+      <line x1="14" y1="44" x2="222" y2="44" stroke="#182c28"/>
+      <text class="node-title" x="16" y="72">HPC GPU Cluster</text>
+      <text class="node-host" x="16" y="96">slurm-h100-04:/scratch</text>
+      <text class="node-task" x="16" y="120">task: "MoE scaling plots"</text>
+      <text class="node-task" x="16" y="142" fill="#34d399">NAT / firewall • no ingress</text>
+      <!-- Output port -->
+      <circle cx="236" cy="84" r="5" fill="#0b0d10" stroke="#34d399" stroke-width="2"/>
+    </g>
+
+    <!-- ==================== TRANSPORT WIRES ==================== -->
+    <!-- HTTP/SSE traces from Card 1 (y=226) and Card 2 (y=420) merging to y=323 -->
+    <g fill="none">
+      <path d="M861 226 C902 226, 896 323, 932 323 L1098 323" stroke="url(#httpLine)" stroke-width="2"/>
+      <path d="M861 420 C902 420, 896 323, 932 323" stroke="url(#httpLine)" stroke-width="2"/>
+      <path d="M932 323 L1098 323" stroke="#f7d58b" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="4 7"/>
+    </g>
+
+    <!-- HTTPS / SSE capsule -->
+    <g transform="translate(932 276)">
+      <rect x="0" y="0" width="154" height="34" rx="7" fill="#16140f" stroke="#e6b257" stroke-opacity="0.6" stroke-width="1.2"/>
+      <text class="pill-am" x="77" y="21" text-anchor="middle">HTTPS / SSE</text>
+    </g>
+
+    <!-- SSH Ed25519 shielded tunnel from Card 3 (y=620) to Control Plane SSH listener (y=584) -->
+    <g fill="none">
+      <!-- Outer tunnel sheath -->
+      <path d="M861 620 C938 620, 960 584, 1098 584" stroke="#10b981" stroke-opacity="0.18" stroke-width="12" stroke-linecap="round"/>
+      <!-- Core SSH wire -->
+      <path d="M861 620 C938 620, 960 584, 1098 584" stroke="url(#sshLine)" stroke-width="2.4"/>
+      <path d="M861 620 C938 620, 960 584, 1098 584" stroke="#a7f3d0" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="5 7"/>
+    </g>
+
+    <!-- SSH Ed25519 capsule -->
+    <g transform="translate(870 520)">
+      <rect x="0" y="0" width="218" height="48" rx="7" fill="#0b1d18" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.2"/>
+      <text class="pill-em" x="109" y="20" text-anchor="middle">SSH ED25519 TUNNEL</text>
+      <text x="109" y="37" text-anchor="middle" fill="#6ee7b7" font-size="10px">ssh:// :2222 • ssh+tunnel:// :22</text>
+    </g>
+
+    <!-- ==================== CONTROL PLANE ENCLOSURE ==================== -->
+    <g transform="translate(1104 148)">
+      <rect x="0" y="0" width="440" height="592" rx="14" fill="#0e131a" stroke="#2c3849" stroke-width="1.5"/>
+
+      <!-- Control Plane Header -->
+      <rect x="1" y="1" width="438" height="48" rx="13" fill="#131922"/>
+      <line x1="0" y1="49" x2="440" y2="49" stroke="#232d3b"/>
+      <circle cx="22" cy="25" r="4.5" fill="#e6b257"/>
+      <text class="cp-title" x="36" y="29">AGENT HIVE SERVER</text>
+      <text class="cp-sub" x="420" y="29" text-anchor="end">NODE + EXPRESS</text>
+
+      <!-- Ingress port pins on left wall -->
+      <circle cx="0" cy="175" r="6" fill="#0b0d10" stroke="#e6b257" stroke-width="2.2"/>
+      <circle cx="0" cy="436" r="6" fill="#0b0d10" stroke="#34d399" stroke-width="2.2"/>
+
+      <!-- SUB-PANEL 1: Topology Mesh -->
+      <g transform="translate(20 66)">
+        <rect x="0" y="0" width="400" height="316" rx="10" fill="#0b0f14" stroke="#1f2937" stroke-width="1.2"/>
+        <text class="sec-hdr" x="16" y="24" fill="#94a3b8">LEAST-PRIVILEGE TOPOLOGY MESH</text>
+        <text class="mesh-sub" x="384" y="24" text-anchor="end" fill="#e6b257">LIVE AUDIT</text>
+        <line x1="0" y1="36" x2="400" y2="36" stroke="#18202c"/>
+
+        <!-- Subtle radar circles -->
+        <circle cx="200" cy="166" r="102" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-dasharray="3 7"/>
+        <circle cx="200" cy="166" r="60" fill="none" stroke="#e6b257" stroke-opacity="0.10"/>
+
+        <!-- Mesh Edges -->
+        <!-- Commander (200,86) to Claude (92,188), Codex (308,188), HPC (200,238) -->
+        <line x1="200" y1="86" x2="92" y2="188" stroke="#e6b257" stroke-opacity="0.55" stroke-width="1.6"/>
+        <line x1="200" y1="86" x2="308" y2="188" stroke="#e6b257" stroke-opacity="0.55" stroke-width="1.6"/>
+        <line x1="200" y1="86" x2="200" y2="238" stroke="#34d399" stroke-opacity="0.6" stroke-width="1.6"/>
+
+        <!-- Authorized peer edge: Claude <-> HPC -->
+        <line x1="92" y1="188" x2="200" y2="238" stroke="#34d399" stroke-opacity="0.75" stroke-width="1.8" stroke-dasharray="4 4"/>
+        <!-- Authorized peer edge: Codex <-> HPC -->
+        <line x1="308" y1="188" x2="200" y2="238" stroke="#e6b257" stroke-opacity="0.75" stroke-width="1.8" stroke-dasharray="4 4"/>
+        <!-- Unlinked gap between Claude and Codex (no direct edge unless drawn) -->
+
+        <!-- Commander Node (top center) -->
+        <g transform="translate(200 86)">
+          <polygon points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10" fill="#1f190e" stroke="#e6b257" stroke-width="2"/>
+          <circle cx="0" cy="0" r="4.2" fill="#e6b257"/>
+          <rect x="-52" y="-39" width="104" height="15" rx="4" fill="#0b0f14"/>
+          <text class="mesh-lbl" x="0" y="-28" text-anchor="middle" fill="#e6b257">USER (CMD)</text>
+        </g>
+
+        <!-- Mesh Node: Claude -->
+        <g transform="translate(92 188)">
+          <circle cx="0" cy="0" r="16" fill="#121821" stroke="#e6b257" stroke-width="1.8"/>
+          <circle cx="0" cy="0" r="4" fill="#e6b257"/>
+          <text class="mesh-lbl" x="0" y="32" text-anchor="middle">claude</text>
+        </g>
+
+        <!-- Mesh Node: Codex -->
+        <g transform="translate(308 188)">
+          <circle cx="0" cy="0" r="16" fill="#121821" stroke="#e6b257" stroke-width="1.8"/>
+          <circle cx="0" cy="0" r="4" fill="#e6b257"/>
+          <text class="mesh-lbl" x="0" y="32" text-anchor="middle">codex</text>
+        </g>
+
+        <!-- Mesh Node: HPC GPU -->
+        <g transform="translate(200 238)">
+          <circle cx="0" cy="0" r="17" fill="#0c211b" stroke="#34d399" stroke-width="2"/>
+          <circle cx="0" cy="0" r="4.5" fill="#34d399"/>
+          <text class="mesh-lbl" x="0" y="33" text-anchor="middle" fill="#34d399">hpc-gpu</text>
+        </g>
+
+        <!-- Footer inside Topology panel -->
+        <text class="mesh-sub" x="200" y="302" text-anchor="middle">PEERS TALK ONLY ACROSS AUTHORIZED EDGES</text>
+      </g>
+
+      <!-- SUB-PANEL 2: Hardened Runtime & Persistence (2x2 Grid) -->
+      <g transform="translate(20 398)">
+        <rect x="0" y="0" width="194" height="80" rx="8" fill="#0b1212" stroke="#10b981" stroke-opacity="0.4"/>
+        <text class="box-k" x="14" y="26" fill="#34d399">hive-api SSH Gate</text>
+        <text class="box-v" x="14" y="46">Ed25519 authorized_keys</text>
+        <text class="box-v" x="14" y="64">/api/agent/* scope only</text>
+
+        <rect x="206" y="0" width="194" height="80" rx="8" fill="#10141c" stroke="#263140"/>
+        <text class="box-k" x="220" y="26">Token &amp; Session Auth</text>
+        <text class="box-v" x="220" y="46">Single-use &amp; TTL tokens</text>
+        <text class="box-v" x="220" y="64">scrypt + rate limiting</text>
+
+        <rect x="0" y="92" width="194" height="80" rx="8" fill="#10141c" stroke="#263140"/>
+        <text class="box-k" x="14" y="118">Encrypted State</text>
+        <text class="box-v" x="14" y="138">store.json + master.key</text>
+        <text class="box-v" x="14" y="156">AES-256-GCM • 0600</text>
+
+        <rect x="206" y="92" width="194" height="80" rx="8" fill="#10141c" stroke="#263140"/>
+        <text class="box-k" x="220" y="118">Sandboxed Artifacts</text>
+        <text class="box-v" x="220" y="138">200 MB media &amp; plots</text>
+        <text class="box-v" x="220" y="156">CSP nosniff + Audit Log</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Bottom Telemetry Footer -->
+  <line x1="56" y1="764" x2="1544" y2="764" stroke="#ffffff" stroke-opacity="0.07"/>
+  <g class="mono">
+    <text class="bar-dim" x="56" y="794">TRANSPORTS: HTTPS/SSE + SSH-2.0 (ssh:// &amp; ssh+tunnel://)  •  UI: REACT 19 + MONOSPACE + ⌘K</text>
+    <text class="bar-dim" x="1544" y="794" text-anchor="end" fill="#94a3b8">github.com/Goer17/agent-hive</text>
   </g>
 </svg>
