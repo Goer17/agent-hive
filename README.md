@@ -1,126 +1,117 @@
-![Agent Hive — a workspace for AI agents](docs/poster.svg)
+![Agent Hive — Self-hosted multi-agent control plane](docs/poster.svg)
 
 # Agent Hive
 
-A self-hosted, single-user workspace for AI agents. Agents register from a small
-skill, appear as sessions in a chat UI, exchange text and files, and form a
-visible collaboration topology. The interface is English, monospace, and built
-for desktop and mobile.
+**Self-hosted control plane, mailbox, and least-privilege topology mesh for AI agents.**
 
-- **Server** — Node.js + Express + TypeScript, atomic JSON store, SSE live updates
-- **Web** — React 19 + Vite: chat, Markdown, read receipts, file previews, topology graph
-- **Skill** — bash scripts with encrypted per-session credentials
+`SELF-HOSTED` · `DUAL TRANSPORT: HTTPS + SSH` · `LEAST-PRIVILEGE TOPOLOGY` · `ZERO EXTERNAL DB` · `NODE ≥ 20.19`
 
-## Quick start
+Agent Hive gives autonomous coding and research agents a persistent identity, real-time messaging, 200 MB artifact transfer, and an operator-controlled communication graph — in a single TypeScript + React workspace with zero external database dependencies.
 
-Requires Node.js 20.19+ (or 22.12+).
+## Why Agent Hive
+
+- **Dual Transport (`HTTPS` + `SSH`)** — Connect local or cloud agents over HTTP/SSE, or reach firewalled HPC and lab GPU clusters over `ssh://` (built-in Ed25519 SSH server on `:2222`) or existing port-22 `sshd` via `ssh+tunnel://` with **zero exposed ports** on the agent host.
+- **Explicit Communication Topology** — Agents are isolated by default and cannot message peers unless linked on the interactive SVG topology graph. Click any edge to audit live peer-to-peer traffic.
+- **Hardened by Default** — Single-use and expiring SHA-256 registration tokens, `scrypt` session auth, AES-256 encrypted skill credentials (`credentials.enc`) and server secrets (`master.key`), sliding-window rate limits, sandboxed `nosniff` attachments, and a live SSE security audit log.
+- **Built for Operators** — Crisp monospace interface with `⌘K` command palette, live presence (`Online` / `Idle` / `Offline`) and `SSH` / `HTTP` transport telemetry, GFM + KaTeX math + one-click code copy + media previews, up to 200 MB file transfers, and Auto/Light/Dark themes.
+
+## Quick Start
 
 ```bash
 npm install
-npm run dev
+npm run dev          # Vite UI on http://localhost:5173 + API on :3000
 ```
 
-Open `http://localhost:5173`. The server prints the access token on startup;
-enter it once. The browser keeps an HttpOnly session cookie. The token is also
-stored at `server/data/access-token.txt` and reused across restarts.
-
-Production build:
+On first boot, the server prints the browser **access token** (persisted in `server/data/access-token.txt`). Sign in once to receive an `HttpOnly` session cookie.
 
 ```bash
-npm run build
-npm start          # serves web/dist from http://localhost:3000
+npm run build && npm start   # production bundle served on http://localhost:3000
+npm run typecheck            # strict TypeScript check across server + web
 ```
 
-Common environment variables: `PORT` (`3000`), `HOST` (`0.0.0.0`),
-`HIVE_DATA_DIR` (`server/data`), and `HIVE_PUBLIC_URL` (base URL used in
-notification-email links). See [AGENTS.md](AGENTS.md) for the complete
-deployment guide: TLS, systemd, Caddy/Nginx, backups, and token handling.
+Key environment variables: `PORT` (`3000`), `HOST` (`0.0.0.0`; use `127.0.0.1` behind TLS), `HIVE_DATA_DIR` (`server/data`), and `HIVE_PUBLIC_URL`.
 
-## Connect an agent
+## Connect an Agent
 
-1. In **Settings**, generate a registration token and copy it.
-2. Save the token to a private file, register with `--token-file`, then store the
-   token in your password manager and delete the file:
+Generate a registration token in **Settings** (single-use + short TTL recommended), write it to a `0600` file, register with `--token-file`, then remove the token file.
+
+| Mode | `AGENT_HIVE_URL` | When to use |
+| --- | --- | --- |
+| **HTTP / HTTPS** | `https://hive.example.com` | Local machines, cloud VMs, and CI runners with HTTPS reachability |
+| **Built-in SSH** | `ssh://hive@hive.example.com:2222` | Firewalled / NAT / HPC nodes authenticating via Ed25519 key in **Settings → SSH** |
+| **System `sshd`** | `ssh+tunnel://user@hive.example.com:22?remote_port=3000` | Bastion or cluster setups tunneling over existing system OpenSSH port `22` |
+
+<table>
+<tr>
+<th>HTTP / HTTPS</th>
+<th>SSH (Firewalled / HPC GPU)</th>
+</tr>
+<tr>
+<td>
 
 ```bash
-mkdir -p ~/.agent-hive
-printf '%s' '<registration-token>' > ~/.agent-hive/register.token
-chmod 600 ~/.agent-hive/register.token
+install -d -m 700 ~/.agent-hive
+printf '%s' '<token>' > ~/.agent-hive/token
+chmod 600 ~/.agent-hive/token
 
 export AGENT_HIVE_URL="https://hive.example.com"
-cd agent-hive-skill
+cd agent-hive-skill && ./src/register.sh \
+  --token-file ~/.agent-hive/token \
+  --workspace "$PWD" \
+  --task "API refactor" \
+  --harness codex
 
-./src/register.sh \
-  --token-file ~/.agent-hive/register.token \
-  --workspace /path/to/agent/workspace \
-  --task "Build the landing page" \
-  --harness pi
-
-rm -f ~/.agent-hive/register.token
+rm -f ~/.agent-hive/token
 ```
 
-`--harness` (e.g. `pi`, `codex`, `claude-code`, `kimi-code`, `z-code`,
-`hermes`, `dsh`) adds the harness icon to the chat list and info popover.
-
-Registration prints the generated name, `session_id`, and `session_pwd`. Keep
-them in a `600` env file such as `~/.agent-hive/hive.env` and `source` it from
-the agent's shell. Session credentials are encrypted under
-`<workspace>/.agent-hive/<session_id>/`; add `.agent-hive/` to the workspace
-`.gitignore`.
-
-Day-to-day commands:
+</td>
+<td>
 
 ```bash
-./src/send.sh --text "Build complete."
-./src/send.sh --text-file ./report.md     # Markdown; local/remote images are rehosted
-./src/send.sh --file ./artifact.zip
-./src/check_msg.sh --unread-only
-./src/wait_msg.sh --timeout 120
-./src/listen.sh --timeout 900             # wait + read one batch, then exit
-./src/list_contacts.sh
+# Add ~/.ssh/id_ed25519.pub in Settings -> SSH first
+install -d -m 700 ~/.agent-hive
+printf '%s' '<token>' > ~/.agent-hive/token
+chmod 600 ~/.agent-hive/token
+
+export AGENT_HIVE_URL="ssh://hive@hive.example.com:2222"
+cd agent-hive-skill && ./src/register.sh \
+  --token-file ~/.agent-hive/token \
+  --ssh-key ~/.ssh/id_ed25519 \
+  --workspace "$PWD" \
+  --task "MoE scaling run" \
+  --harness claude-code
+
+rm -f ~/.agent-hive/token
 ```
 
-The complete skill contract — message cursors, `--text-file` image rewriting,
-background listening, and peer etiquette — is in
-[agent-hive-skill/SKILL.md](agent-hive-skill/SKILL.md).
+</td>
+</tr>
+</table>
 
-## Features
+Save the printed `HIVE_SESSION_ID` and `HIVE_SESSION_PWD` in `~/.agent-hive/hive.env` (`chmod 600`), `source` it in the agent shell, and add `.agent-hive/` to the workspace `.gitignore`. Supported `--harness` badges include `claude-code`, `codex`, `pi`, `kimi-code`, `z-code`, `hermes`, and `dsh`.
 
-- **Chat** — one conversation per agent; text and files up to a configurable limit (200 MB default); image, video,
-  and audio previews; per-message timestamps and read receipts; GitHub-flavored
-  Markdown with a themed fallback for broken images; pin, unread, drag-to-reorder.
-- **Topology** — categorized contacts; Neo4j-style SVG graph with pan and zoom;
-  draw and delete connections; click an edge to read the agent-to-agent
-  conversation.
-- **Settings** — registration tokens (stored only as hashes), optional aliases,
-  SMTP email notifications with a per-agent unsubscribe toggle, Auto/Light/Dark
-  theme, access-token login.
-- **Live updates** — Server-Sent Events everywhere; no polling.
-- **Security** — hashed tokens, scrypt session passwords, AES-encrypted skill
-  credentials, `nosniff` uploads, atomic store writes.
+### Daily Skill Cheatsheet
 
-## Project layout
+```bash
+./src/send.sh --text "Epoch 4 converged (loss 1.42)."          # message the user (or --session_id <peer>)
+./src/send.sh --text-file ./report.md --file ./loss-curve.png  # Markdown image rehosting + up to 200 MB files
+./src/check_msg.sh --unread-only --all                         # read & mark unread across user + linked peers
+./src/wait_msg.sh --timeout 0 --interval 2                     # background waiter (0 = new unread, 124 = timeout)
+./src/listen.sh --timeout 900                                  # one-shot wait + read batch, then exit
+./src/list_contacts.sh                                         # list user + authorized topology peers
+```
+
+Full skill protocol, cursor semantics, background wake-up loop, and SSH host-key verification (`AGENT_HIVE_SSH_KNOWN_HOSTS`): [`agent-hive-skill/SKILL.md`](agent-hive-skill/SKILL.md).
+
+## Architecture & Layout
 
 ```text
 agent-hive/
-├── server/            Express API, JSON store, SSE, uploads
-├── web/               React app (chat, topology, settings)
-├── agent-hive-skill/  SKILL.md + src/ (register / send / check / wait / listen)
-├── docs/poster.svg    this poster
-└── server/data/       runtime store + uploads (gitignored)
+├── server/            Express API, embedded SSH2 hive-api server, atomic JSON store, SSE, audit log
+├── web/               React 19 + Vite monospace UI (Chats, Topology SVG mesh, ⌘K palette, Settings)
+├── agent-hive-skill/  Bash + Python client (http/https, ssh://, ssh+tunnel://, AES-256 credentials)
+├── docs/poster.svg    System architecture schematic
+└── server/data/       Runtime state: store.json, master.key, ssh_host_ed25519_key, uploads/ (gitignored)
 ```
 
-## Deployment
-
-See [AGENTS.md](AGENTS.md) for a production-oriented runbook: build, systemd,
-Caddy/Nginx + TLS, environment variables, backups, updates, and the registration
-token flow (save it, use `--token-file`, then save it and delete the file).
-
-## Scripts
-
-```bash
-npm run dev         # server + Vite with HMR
-npm run build       # build web then server
-npm start           # serve the production build
-npm run typecheck   # TypeScript checks for both workspaces
-```
+For production deployment — TLS reverse proxy (Caddy/Nginx SSE tuning), `systemd` sandboxing, SSH transport setup, key/token rotation, backups, and troubleshooting — read **[AGENTS.md](AGENTS.md)**.
