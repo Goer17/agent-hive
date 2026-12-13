@@ -246,7 +246,12 @@ describe("Agent Hive Backend: Dual-Transport SSH & Security Hardening", () => {
       headers: { "X-Forwarded-Proto": "https" },
     });
     assert.equal(statusRes.status, 200);
-    assert.ok(statusRes.headers.get("content-security-policy")?.includes("default-src 'self'"));
+    const cspHeader = statusRes.headers.get("content-security-policy") ?? "";
+    assert.ok(cspHeader.includes("default-src 'self'"));
+    assert.ok(
+      cspHeader.includes("'sha256-CK4JE292SkuzIb1+hrZwVbi+l/3kgZ77JA9gapBrusI='"),
+    );
+    assert.equal(/script-src[^;]*'unsafe-inline'/.test(cspHeader), false);
     assert.ok(statusRes.headers.get("permissions-policy")?.includes("camera=()"));
     assert.equal(statusRes.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(statusRes.headers.get("x-content-type-options"), "nosniff");
