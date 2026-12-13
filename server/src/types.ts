@@ -1,3 +1,5 @@
+export type TransportKind = "http" | "ssh";
+
 export interface AgentRecord {
   sessionId: string;
   name: string;
@@ -9,6 +11,8 @@ export interface AgentRecord {
   harness: string | null;
   avatar: number;
   createdAt: string;
+  lastSeenAt: string | null;
+  lastTransport: TransportKind | null;
   order: number;
   pinned: boolean;
   unread: number;
@@ -69,6 +73,9 @@ export interface TokenRecord {
   prefix: string;
   note: string;
   createdAt: string;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
 }
 
 export interface NotificationSettings {
@@ -85,6 +92,52 @@ export interface NotificationSettings {
 
 export interface UploadSettings {
   maxFileSizeMb: number;
+}
+
+export interface AuthorizedSshKeyRecord {
+  id: string;
+  label: string;
+  publicKey: string;
+  fingerprint: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface SshSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  externalHost: string | null;
+  systemSshEnabled: boolean;
+  systemSshPort: number;
+  systemSshUser: string | null;
+  authorizedKeys: AuthorizedSshKeyRecord[];
+}
+
+export interface PublicSshSettings {
+  enabled: boolean;
+  listening: boolean;
+  listenError: string | null;
+  host: string;
+  port: number;
+  externalHost: string | null;
+  hostKeyFingerprint: string | null;
+  hostKeyPublic: string | null;
+  systemSshEnabled: boolean;
+  systemSshPort: number;
+  systemSshUser: string | null;
+  httpPort: number;
+  authorizedKeys: AuthorizedSshKeyRecord[];
+}
+
+export interface AuditEventRecord {
+  id: string;
+  createdAt: string;
+  action: string;
+  actor: string;
+  transport: TransportKind;
+  ip: string | null;
+  detail: string;
 }
 
 export interface PublicNotificationSettings {
@@ -115,9 +168,11 @@ export interface StoreData {
   categories: CategoryRecord[];
   tokens: TokenRecord[];
   usedAgentNames: string[];
+  auditEvents: AuditEventRecord[];
   settings: {
     notifications: NotificationSettings;
     uploads: UploadSettings;
+    ssh: SshSettings;
   };
 }
 
@@ -130,6 +185,8 @@ export interface AgentPublic {
   harness: string | null;
   avatar: number;
   createdAt: string;
+  lastSeenAt: string | null;
+  lastTransport: TransportKind | null;
   order: number;
   pinned: boolean;
   unread: number;

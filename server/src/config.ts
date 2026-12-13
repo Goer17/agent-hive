@@ -11,6 +11,9 @@ export const HOST = process.env.HOST ?? "0.0.0.0";
 export const DATA_DIR = path.resolve(process.env.HIVE_DATA_DIR ?? path.join(SERVER_ROOT, "data"));
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 export const ACCESS_TOKEN_FILE = path.join(DATA_DIR, "access-token.txt");
+export const MASTER_KEY_FILE = path.join(DATA_DIR, "master.key");
+export const SSH_HOST_KEY_FILE = path.join(DATA_DIR, "ssh_host_ed25519_key");
+export const AUDIT_LOG_MAX = 200;
 export const WEB_DIST_DIR = path.resolve(
   process.env.HIVE_WEB_DIST ?? path.join(REPO_ROOT, "web", "dist"),
 );

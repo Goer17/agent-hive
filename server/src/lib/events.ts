@@ -1,7 +1,7 @@
 import type { Response } from "express";
 
 export interface ServerEvent {
-  type: "agents" | "topology" | "message" | "tokens";
+  type: "agents" | "topology" | "message" | "tokens" | "settings" | "audit";
   data: Record<string, unknown>;
 }
 

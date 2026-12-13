@@ -1,7 +1,7 @@
 import { newId } from "../lib/crypto.js";
 import { conflict, notFound } from "../lib/http.js";
 import { store } from "../store/store.js";
-import type { AgentRecord, CategoryRecord, EdgeRecord } from "../types.js";
+import type { AgentRecord, CategoryRecord, EdgeRecord, TransportKind } from "../types.js";
 import { requireAgent } from "./agents.service.js";
 import {
   deletePairConversation,
@@ -19,6 +19,8 @@ export interface TopologyAgent {
   workspace: string;
   avatar: number;
   categoryId: string;
+  lastSeenAt: string | null;
+  lastTransport: TransportKind | null;
   graph: { x: number; y: number };
 }
 
@@ -52,6 +54,8 @@ export function topologyPayload(): TopologyPayload {
       workspace: agent.workspace,
       avatar: agent.avatar,
       categoryId: agent.categoryId,
+      lastSeenAt: agent.lastSeenAt ?? null,
+      lastTransport: agent.lastTransport ?? null,
       graph: agent.graph,
     }))
     .sort((left, right) => left.name.localeCompare(right.name));

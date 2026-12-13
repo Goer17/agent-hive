@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 import { localServerUrl } from "../config.js";
+import { decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { badRequest } from "../lib/http.js";
 import { store } from "../store/store.js";
 import type {
@@ -148,7 +149,7 @@ function mergeSettings(update: EmailSettingsUpdate): NotificationSettings {
   if (update.clearPassword) {
     next.smtpPassword = null;
   } else if (update.smtpPassword !== undefined) {
-    next.smtpPassword = update.smtpPassword.length > 0 ? update.smtpPassword : null;
+    next.smtpPassword = update.smtpPassword.length > 0 ? encryptSecret(update.smtpPassword) : null;
   }
 
   if (next.enabled && !configured(next)) {
@@ -168,12 +169,13 @@ export function updateEmailSettings(update: EmailSettingsUpdate): NotificationSe
 let transportCache: { key: string; transport: Transporter } | null = null;
 
 function transportFor(settings: NotificationSettings): Transporter {
+  const decryptedPassword = settings.smtpPassword ? decryptSecret(settings.smtpPassword) : "";
   const key = [
     settings.smtpHost,
     settings.smtpPort,
     settings.smtpSecure,
     settings.smtpUser,
-    settings.smtpPassword,
+    decryptedPassword,
   ].join("\u0000");
 
   if (transportCache?.key === key) return transportCache.transport;
@@ -183,7 +185,7 @@ function transportFor(settings: NotificationSettings): Transporter {
     port: settings.smtpPort,
     secure: settings.smtpSecure,
     auth: settings.smtpUser
-      ? { user: settings.smtpUser, pass: settings.smtpPassword ?? "" }
+      ? { user: settings.smtpUser, pass: decryptedPassword }
       : undefined,
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,

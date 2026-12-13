@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { WEB_DIST_DIR } from "./config.js";
 import { maxFileSizeMb } from "./store/store.js";
 import { HttpError } from "./lib/http.js";
+import { csrfOriginCheck } from "./middleware/auth.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { agentsRouter } from "./routes/agents.routes.js";
 import { agentApiRouter } from "./routes/agentApi.routes.js";
@@ -16,22 +17,46 @@ import { settingsRouter } from "./routes/settings.routes.js";
 import { filesRouter } from "./routes/files.routes.js";
 import { eventsRouter } from "./routes/events.routes.js";
 
+const APP_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https: http:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join("; ");
+
+const PERMISSIONS_POLICY =
+  "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()";
+
 export function createApp(): express.Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", true);
 
-  app.use(express.json({ limit: "1mb" }));
-
   app.use((request, response, next) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("X-Frame-Options", "DENY");
     response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    response.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
+    response.setHeader("Content-Security-Policy", APP_CSP);
+    if (request.secure) {
+      response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     if (request.path.startsWith("/api")) {
       response.setHeader("Cache-Control", "no-store");
     }
     next();
   });
+
+  app.use(csrfOriginCheck);
+  app.use(express.json({ limit: "1mb" }));
 
   app.use((request, response, next) => {
     const startedAt = Date.now();

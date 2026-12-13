@@ -3,11 +3,14 @@ import { z } from "zod";
 import { badRequest, clampInt, HttpError, queryString, serverOrigin } from "../lib/http.js";
 import { events } from "../lib/events.js";
 import { publicFile, sendStoredFile } from "../lib/files.js";
+import { clientIpFromRequest, requestTransport } from "../lib/transport.js";
 import { discardUpload, discardUploads, fileFromRequest, filesFromRequest } from "../lib/uploads.js";
 import { store } from "../store/store.js";
 import { requireAgentAuth, type AgentRequest } from "../middleware/auth.js";
+import { rateLimitAgentRegister } from "../middleware/rateLimit.js";
 import { messageUpload, uploadSingle } from "../middleware/upload.js";
 import { createAgent } from "../services/agents.service.js";
+import { recordRequestAudit } from "../services/audit.service.js";
 import {
   agentCanAccessFile,
   createMessage,
@@ -24,7 +27,7 @@ import {
   contactsForAgent,
   agentConversationTarget,
 } from "../services/topology.service.js";
-import { verifyAgentToken } from "../services/tokens.service.js";
+import { consumeAgentToken } from "../services/tokens.service.js";
 import type { MessageRecord } from "../types.js";
 
 export const agentApiRouter = Router();
@@ -37,20 +40,28 @@ const registerSchema = z.object({
   host: z.string().trim().max(200).optional(),
 });
 
-agentApiRouter.post("/register", async (request, response) => {
+agentApiRouter.post("/register", rateLimitAgentRegister, async (request, response) => {
   const body = registerSchema.parse(request.body);
-  const tokenRecord = verifyAgentToken(body.token);
-  if (!tokenRecord) {
-    throw new HttpError(401, "Invalid token.");
+  const tokenCheck = consumeAgentToken(body.token);
+  if (!tokenCheck.ok) {
+    recordRequestAudit(request, {
+      action: "agent.register_failed",
+      actor: "anonymous",
+      detail: tokenCheck.error,
+    });
+    throw new HttpError(401, tokenCheck.error);
   }
+  const tokenRecord = tokenCheck.record;
+  const transport = requestTransport(request);
 
-  const host = (body.host?.trim() || request.ip || "unknown").slice(0, 200);
+  const host = (body.host?.trim() || clientIpFromRequest(request) || "unknown").slice(0, 200);
   const workspace = body.workspace.trim() || ".";
   const { agent, sessionPassword } = createAgent({
     host,
     workspace,
     task: body.task,
     harness: body.harness,
+    transport,
   });
 
   const text = `Registered using token ${tokenRecord.prefix}-***.`;
@@ -67,6 +78,13 @@ agentApiRouter.post("/register", async (request, response) => {
   store.save();
   await notifyUserMessage({ agent, message: registrationMessage, serverUrl: serverOrigin(request) });
 
+  recordRequestAudit(request, {
+    action: "agent.registered",
+    actor: agent.name,
+    detail: `Registered agent ${agent.name} (${agent.host}) via ${transport.toUpperCase()} using token ${tokenRecord.prefix}-***.`,
+  });
+
+  events.emit({ type: "tokens", data: {} });
   events.emit({
     type: "message",
     data: {

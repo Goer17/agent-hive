@@ -9,7 +9,7 @@ import {
 import { conflict, notFound } from "../lib/http.js";
 import { store } from "../store/store.js";
 import { FIRST_NAMES, LAST_NAMES } from "../store/names.js";
-import type { AgentPublic, AgentRecord, AgentWithPreview } from "../types.js";
+import type { AgentPublic, AgentRecord, AgentWithPreview, TransportKind } from "../types.js";
 import { lastMessageForAgent } from "./messages.service.js";
 
 export function toPublicAgent(agent: AgentRecord): AgentPublic {
@@ -22,6 +22,8 @@ export function toPublicAgent(agent: AgentRecord): AgentPublic {
     harness: agent.harness,
     avatar: agent.avatar,
     createdAt: agent.createdAt,
+    lastSeenAt: agent.lastSeenAt ?? null,
+    lastTransport: agent.lastTransport ?? null,
     order: agent.order,
     pinned: agent.pinned,
     unread: agent.unread,
@@ -101,6 +103,7 @@ export interface RegisterAgentInput {
   workspace: string;
   task: string;
   harness?: string | null;
+  transport?: TransportKind;
 }
 
 export function createAgent(input: RegisterAgentInput): {
@@ -128,6 +131,8 @@ export function createAgent(input: RegisterAgentInput): {
     harness: input.harness?.trim().toLowerCase() || null,
     avatar: pickAvatar(),
     createdAt: now,
+    lastSeenAt: now,
+    lastTransport: input.transport ?? "http",
     order: maxOrder + 1,
     pinned: false,
     unread: 0,

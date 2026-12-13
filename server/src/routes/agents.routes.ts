@@ -23,6 +23,7 @@ import {
 } from "../services/messages.service.js";
 import { messageUpload } from "../middleware/upload.js";
 import { requireBrowserAuth } from "../middleware/auth.js";
+import { recordRequestAudit } from "../services/audit.service.js";
 
 export const agentsRouter = Router();
 agentsRouter.use(requireBrowserAuth);
@@ -64,6 +65,11 @@ agentsRouter.delete("/:id", (request, response) => {
   const agent = requireAgent(request.params.id);
   deleteAgent(agent.sessionId);
   deleteAllForAgent(agent.sessionId);
+  recordRequestAudit(request, {
+    action: "agent.deleted",
+    actor: "admin",
+    detail: `Deleted agent ${agent.name} (${agent.host}).`,
+  });
   events.emit({ type: "agents", data: {} });
   events.emit({ type: "topology", data: {} });
   response.json({ deleted: true });

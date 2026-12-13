@@ -1,24 +1,42 @@
 import fs from "node:fs";
-import { ACCESS_TOKEN_ENV, ACCESS_TOKEN_FILE, DATA_DIR, SESSION_COOKIE } from "../config.js";
+import { ACCESS_TOKEN_ENV, ACCESS_TOKEN_FILE, SESSION_COOKIE } from "../config.js";
 import { hashMatches, randomToken, sha256 } from "../lib/crypto.js";
-import { store } from "../store/store.js";
+import { ensureDataDirectories, store } from "../store/store.js";
 
 let cachedToken: string | null = null;
+
+function enforceFileMode600(filePath: string): void {
+  try {
+    fs.chmodSync(filePath, 0o600);
+  } catch {
+    // Ignore chmod failures on filesystems that do not support POSIX modes.
+  }
+}
+
+function writeAccessTokenFile(token: string): void {
+  ensureDataDirectories();
+  const tmp = `${ACCESS_TOKEN_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${token}\n`, { mode: 0o600 });
+  enforceFileMode600(tmp);
+  fs.renameSync(tmp, ACCESS_TOKEN_FILE);
+  enforceFileMode600(ACCESS_TOKEN_FILE);
+}
 
 export function ensureAccessToken(): string {
   if (cachedToken) return cachedToken;
 
-  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  ensureDataDirectories();
 
   if (ACCESS_TOKEN_ENV) {
     cachedToken = ACCESS_TOKEN_ENV;
   } else if (fs.existsSync(ACCESS_TOKEN_FILE)) {
+    enforceFileMode600(ACCESS_TOKEN_FILE);
     cachedToken = fs.readFileSync(ACCESS_TOKEN_FILE, "utf8").trim();
   }
 
   if (!cachedToken) {
     cachedToken = randomToken(32);
-    fs.writeFileSync(ACCESS_TOKEN_FILE, `${cachedToken}\n`, { mode: 0o600 });
+    writeAccessTokenFile(cachedToken);
   }
 
   const tokenHash = sha256(cachedToken);
@@ -28,6 +46,15 @@ export function ensureAccessToken(): string {
   }
 
   return cachedToken;
+}
+
+export function rotateAccessToken(): string {
+  const nextToken = randomToken(32);
+  writeAccessTokenFile(nextToken);
+  cachedToken = nextToken;
+  store.data.accessTokenHash = sha256(nextToken);
+  store.save();
+  return nextToken;
 }
 
 export function verifyAccessToken(token: string | null | undefined): boolean {
@@ -65,15 +92,17 @@ export function parseCookies(header: string): Record<string, string> {
   return cookies;
 }
 
-export function sessionCookie(token: string): string {
+export function sessionCookie(token: string, secure = false): string {
   const maxAge = 365 * 24 * 60 * 60;
-  return [
+  const attributes = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAge}`,
-  ].join("; ");
+  ];
+  if (secure) attributes.push("Secure");
+  return attributes.join("; ");
 }
 
 export function clearedSessionCookie(): string {

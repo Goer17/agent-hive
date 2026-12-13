@@ -13,25 +13,57 @@ const INLINE_TYPES: Record<string, string> = {
   avif: "image/avif",
   mp4: "video/mp4",
   webm: "video/webm",
-  ogv: "video/ogg",
   mp3: "audio/mpeg",
   wav: "audio/wav",
   ogg: "audio/ogg",
+  oga: "audio/ogg",
   m4a: "audio/mp4",
+  aac: "audio/aac",
   flac: "audio/flac",
+  weba: "audio/webm",
+  pdf: "application/pdf",
+  txt: "text/plain; charset=utf-8",
 };
 
 const EXTENSION_TYPES: Record<string, string> = {
   ...INLINE_TYPES,
-  pdf: "application/pdf",
+  svg: "image/svg+xml",
+  svgz: "image/svg+xml",
+  html: "text/html; charset=utf-8",
+  htm: "text/html; charset=utf-8",
+  xhtml: "application/xhtml+xml",
+  xml: "application/xml",
+  js: "text/javascript; charset=utf-8",
+  mjs: "text/javascript; charset=utf-8",
+  cjs: "text/javascript; charset=utf-8",
   json: "application/json",
-  txt: "text/plain; charset=utf-8",
   md: "text/markdown; charset=utf-8",
   csv: "text/csv; charset=utf-8",
   zip: "application/zip",
   tar: "application/x-tar",
   gz: "application/gzip",
+  ogv: "video/ogg",
 };
+
+const SAFE_INLINE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "video/mp4",
+  "video/webm",
+  "application/pdf",
+  "text/plain",
+]);
+
+function isAllowedInlineMime(rawMime: string): boolean {
+  const normalized = rawMime.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!normalized || normalized === "application/octet-stream") return true;
+  if (SAFE_INLINE_MIMES.has(normalized)) return true;
+  if (normalized.startsWith("audio/")) return true;
+  return false;
+}
 
 export function extensionOf(fileName: string): string {
   return path.extname(fileName).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 12);
@@ -68,20 +100,24 @@ export function removeStoredFile(file: StoredFile): void {
   }
 }
 
+export function isInlineSafe(file: StoredFile): boolean {
+  const ext = extensionOf(file.name).slice(1);
+  if (!(ext in INLINE_TYPES)) return false;
+  return isAllowedInlineMime(file.mime);
+}
+
 export function contentTypeFor(file: StoredFile): string {
   const ext = extensionOf(file.name).slice(1);
+  if (ext in INLINE_TYPES && !isAllowedInlineMime(file.mime)) {
+    return "application/octet-stream";
+  }
   return EXTENSION_TYPES[ext] ?? "application/octet-stream";
 }
 
-export function isInlineSafe(file: StoredFile): boolean {
-  const ext = extensionOf(file.name).slice(1);
-  return ext in INLINE_TYPES;
-}
-
-function contentDisposition(file: StoredFile, download: boolean): string {
+function contentDisposition(file: StoredFile, inline: boolean): string {
   const asciiName = file.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   const encoded = encodeURIComponent(file.name);
-  const mode = download || !isInlineSafe(file) ? "attachment" : "inline";
+  const mode = inline ? "inline" : "attachment";
   return `${mode}; filename="${asciiName}"; filename*=UTF-8''${encoded}`;
 }
 
@@ -96,10 +132,14 @@ export function sendStoredFile(
     return;
   }
 
+  const inline = !options.download && isInlineSafe(file);
   response.setHeader("Content-Type", contentTypeFor(file));
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Cache-Control", "private, max-age=3600");
-  response.setHeader("Content-Disposition", contentDisposition(file, Boolean(options.download)));
+  response.setHeader("Content-Disposition", contentDisposition(file, inline));
+  if (!inline) {
+    response.setHeader("Content-Security-Policy", "sandbox");
+  }
   response.sendFile(filePath, (error) => {
     if (error && !response.headersSent) {
       response.status(404).json({ error: "File is no longer available." });
