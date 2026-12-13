@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -11,8 +12,8 @@ Usage: wait_msg.sh [--timeout SECONDS] [--interval SECONDS]
 
 Wait until *new* unread messages exist, print who sent the latest one and the
 total unread count, then exit. Every conversation is watched (the user plus all
-connected agents); there is no single-conversation mode. This command is silent
-while waiting and does not mark messages as read.
+connected agents) over HTTP(S) or SSH; there is no single-conversation mode.
+This command is silent while waiting and does not mark messages as read.
 
 wait_msg.sh remembers the ids of unread messages it has already reported in
 <workspace>/.agent-hive/<session_id>/wait-seen/<target>. A later run keeps
@@ -29,8 +30,10 @@ Exit status:
   124  --timeout elapsed with no new unread message
 
 Environment:
-  HIVE_SESSION_ID   Registered session id
-  HIVE_SESSION_PWD  Session password
+  HIVE_SESSION_ID      Registered session id
+  HIVE_SESSION_PWD     Session password
+  AGENT_HIVE_URL       Optional endpoint override (https://, ssh://, ssh+tunnel://)
+  AGENT_HIVE_SSH_KEY   Optional SSH private key override
 EOF
 }
 
@@ -87,7 +90,7 @@ encode_target() {
 started=$SECONDS
 
 while true; do
-  body="$(http_get "$unread_path")"
+  body="$(api_get "$unread_path")"
   count="$(json_field unread_count "$body")"
 
   if [[ "$count" =~ ^[1-9][0-9]*$ ]]; then
@@ -110,7 +113,7 @@ while true; do
 
     if [[ "$stale" == "0" ]]; then
       # Wait on every conversation: the user plus each connected peer.
-      contacts_json="$(http_get "/api/agent/contacts")"
+      contacts_json="$(api_get "/api/agent/contacts")"
       target_list="user"$'\n'"$(printf '%s' "$contacts_json" | python3 "$HIVE_PY" contact-ids)"
 
       found_new="0"
@@ -118,7 +121,7 @@ while true; do
         [[ -n "$conversation" ]] || continue
         conversation_key="$(safe_target "$conversation")"
         messages_file="$work_dir/$conversation_key.json"
-        http_get "/api/agent/messages?with=$(encode_target "$conversation")&last=200" >"$messages_file"
+        api_get "/api/agent/messages?with=$(encode_target "$conversation")&last=200" >"$messages_file"
         if HIVE_WAIT_SEEN_FILE="$seen_dir/$conversation_key" \
           python3 "$HIVE_PY" filter-unseen <"$messages_file" |
           python3 "$HIVE_PY" has-messages; then

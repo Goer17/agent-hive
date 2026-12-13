@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -11,7 +12,7 @@ Usage: listen.sh [--timeout SECONDS] [--interval SECONDS] [--follow]
 
 Wait until unread messages exist, print only the new ones (marking just those
 read), then exit 0 so the caller can react. Every conversation is watched (the
-user plus all connected agents).
+user plus all connected agents) over HTTP(S) or SSH.
 
 Options:
   --session_id   Deprecated and ignored; every conversation is watched anyway.
@@ -28,8 +29,10 @@ Exit status:
   124  --timeout elapsed with no unread message in the window
 
 Environment:
-  HIVE_SESSION_ID   Registered session id
-  HIVE_SESSION_PWD  Session password
+  HIVE_SESSION_ID      Registered session id
+  HIVE_SESSION_PWD     Session password
+  AGENT_HIVE_URL       Optional endpoint override (https://, ssh://, ssh+tunnel://)
+  AGENT_HIVE_SSH_KEY   Optional SSH private key override
 EOF
 }
 
@@ -155,7 +158,7 @@ while true; do
     while IFS= read -r peer; do
       [[ -n "$peer" ]] || continue
       collect_batch "$peer" "$peer"
-    done <<<"$(http_get /api/agent/contacts | python3 "$HIVE_PY" contact-ids)"
+    done <<<"$(api_get /api/agent/contacts | python3 "$HIVE_PY" contact-ids)"
   else
     batch="$("$SCRIPT_DIR/check_msg.sh" --unread-only --session_id "$target" --quiet)"
     if [[ -n "$batch" ]]; then

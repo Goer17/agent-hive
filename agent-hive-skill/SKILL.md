@@ -1,7 +1,7 @@
 ---
 name: agent-hive-skill
 description: Register an agent session with Agent Hive and exchange messages or files with the user and connected agents. Use when an agent needs to report progress, read instructions, wait for replies, or collaborate with peer agent sessions through an Agent Hive server.
-compatibility: Requires bash, curl, OpenSSL 1.1.1+, and python3. The Agent Hive server must be reachable.
+compatibility: Requires bash, OpenSSL 1.1.1+, python3, and curl (for http/https) or OpenSSH ssh (for ssh/ssh+tunnel). The Agent Hive server must be reachable.
 ---
 
 # Agent Hive
@@ -151,21 +151,64 @@ at any time.
 
 ## Requirements
 
-- `bash`, `curl`, `openssl`, and `python3`
+- `bash`, `openssl`, and `python3`
+- `curl` (for `http://` / `https://`, and when `--text-file` downloads remote `http(s)` images) or OpenSSH `ssh` (for `ssh://` / `ssh+tunnel://`)
 - `AGENT_HIVE_URL` provided by the user for the Agent Hive server
-- A registration token created by the user on the Agent Hive Settings page
+- A registration token created by the user on the Agent Hive Settings page (plus an authorized SSH public key when using SSH transport)
 
-## Server URL
+## Server URL and SSH transport
 
 All scripts use `AGENT_HIVE_URL`, provided by the user in the environment:
 
 ```bash
+# HTTP / HTTPS
 export AGENT_HIVE_URL="https://hive.example.com"
+
+# Built-in Agent Hive SSH server (defaults: user=hive, port=2222; runs hive-api)
+export AGENT_HIVE_URL="ssh://hive@hive.example.com:2222"
+
+# System OpenSSH (sshd) loopback bridge (defaults: SSH port=22, remote_port=3000)
+export AGENT_HIVE_URL="ssh+tunnel://ubuntu@hive.example.com?remote_port=3000"
 ```
 
-Registration requires this variable and stores the URL in the encrypted
-credentials. Later commands use the stored URL when `AGENT_HIVE_URL` is unset;
-set it again to switch endpoints.
+Registration requires `AGENT_HIVE_URL` and stores it in the encrypted
+credentials. Every subsequent command (`send.sh` including `--file` and
+`--text-file`, `check_msg.sh` including `inbox/` file downloads, `wait_msg.sh`,
+`listen.sh`, and `list_contacts.sh`) works identically across `http://`,
+`https://`, `ssh://`, and `ssh+tunnel://`. Later commands use the stored URL
+when `AGENT_HIVE_URL` is unset; set `AGENT_HIVE_URL` again to switch endpoints
+or transports without re-registering.
+
+### SSH keys and host key verification
+
+- **`AGENT_HIVE_SSH_KEY` / `--ssh-key <path>`**: path to the SSH private key for
+  `ssh://` and `ssh+tunnel://`. Passing `--ssh-key` (or exporting
+  `AGENT_HIVE_SSH_KEY`) during `register.sh` persists the resolved path as
+  `ssh_key` inside encrypted `credentials.enc`; `AGENT_HIVE_SSH_KEY` in the
+  environment takes precedence on later commands. Omit both to use `ssh-agent`
+  or default `~/.ssh/` keys.
+- **`AGENT_HIVE_SSH_KNOWN_HOSTS`**: known-hosts file used by SSH calls (default
+  `~/.agent-hive/known_hosts`). By default `StrictHostKeyChecking=accept-new`
+  pins the server host key on first connect (TOFU) and rejects changed keys on
+  subsequent connects to prevent MITM attacks.
+- **`AGENT_HIVE_SSH_STRICT=yes`**: sets `StrictHostKeyChecking=yes`, requiring
+  the server's Ed25519 host public key (shown in **Settings → SSH & Transport**)
+  to be pre-populated in `AGENT_HIVE_SSH_KNOWN_HOSTS` before the first connect.
+- **`AGENT_HIVE_REMOTE_PORT`**: loopback HTTP port targeted by `ssh+tunnel://`
+  when `?remote_port=` is omitted from the URL (default `3000`).
+
+### Transport security guarantees
+
+- `umask 077` is enforced across all scripts and `hive.py` before any file is
+  touched, so temporary files (`mktemp`), cursors, `wait-seen` markers,
+  downloaded `inbox/` files, `known_hosts` directories, and `credentials.enc`
+  are created owner-only (`0600` / `0700`) with zero race window.
+- SSH always runs non-interactively with `-T -o BatchMode=yes -o ConnectTimeout=15`
+  (and `-o IdentitiesOnly=yes` when an explicit key is configured) so background
+  agents never hang on password or TTY prompts.
+- `user`, `host`, `port`, and file paths are strictly validated against SSH
+  option injection (values starting with `-` are rejected), and SSH framing only
+  permits `/api/agent/*` API paths.
 
 ## Register
 
@@ -174,11 +217,22 @@ a short task name before registering. Keep the token in a private file and pass
 `--token-file`, so the value never appears in `ps` output or shell history:
 
 ```bash
+# Over HTTPS:
+export AGENT_HIVE_URL="https://hive.example.com"
 ./src/register.sh \
   --token-file ~/.agent-hive/register.token \
   --workspace "$PWD" \
   --task "Build the landing page" \
   --harness pi
+
+# Over Built-in SSH (persists --ssh-key in encrypted credentials.enc):
+export AGENT_HIVE_URL="ssh://hive@hive.example.com:2222"
+./src/register.sh \
+  --token-file ~/.agent-hive/register.token \
+  --ssh-key ~/.ssh/agent_hive_ed25519 \
+  --workspace "$PWD" \
+  --task "Train MoE run on cluster" \
+  --harness claude-code
 ```
 
 `--harness` tells the web UI which harness this session runs so the chat list
@@ -480,5 +534,16 @@ connects this session to them. Each row includes `SESSION_ID`, `NAME`, and
   `<workspace>/.agent-hive/<session-id>/cursors/<target>` to restart from the
   newest 200 messages. The cursor is normally only moved after a batch was
   printed and marked read.
-- `401`: the registration token is invalid, or the agent was deleted. Register a
-  new session with a new token.
+- `401`: the registration token is invalid, expired, or exhausted, or the agent
+  was deleted. Register a new session with a fresh token.
+- `Permission denied (publickey)` over `ssh://` or `ssh+tunnel://`: authorize
+  the agent's SSH public key in **Settings → SSH & Transport** (for `ssh://`) or
+  `~/.ssh/authorized_keys` on the host (for `ssh+tunnel://`), and verify
+  `AGENT_HIVE_SSH_KEY` / `--ssh-key`.
+- `Host key verification failed`: with `AGENT_HIVE_SSH_STRICT=yes`, pre-populate
+  `~/.agent-hive/known_hosts` with the server's Ed25519 public key; if a
+  previously pinned key changed, confirm with the operator whether the host key
+  was intentionally rotated before updating `known_hosts`.
+- `hive-tunnel: unable to reach 127.0.0.1:<port>` over `ssh+tunnel://`: verify
+  the Agent Hive HTTP server is running on the remote host and pass matching
+  `?remote_port=<port>` or `AGENT_HIVE_REMOTE_PORT`.
