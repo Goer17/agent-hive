@@ -1,9 +1,10 @@
+import crypto from "node:crypto";
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
 import multer from "multer";
 import { ZodError } from "zod";
-import { WEB_DIST_DIR } from "./config.js";
+import { REPO_ROOT, WEB_DIST_DIR } from "./config.js";
 import { maxFileSizeMb } from "./store/store.js";
 import { HttpError } from "./lib/http.js";
 import { csrfOriginCheck } from "./middleware/auth.js";
@@ -17,25 +18,53 @@ import { settingsRouter } from "./routes/settings.routes.js";
 import { filesRouter } from "./routes/files.routes.js";
 import { eventsRouter } from "./routes/events.routes.js";
 
-const APP_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https: http:",
-  "media-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-].join("; ");
+const DEFAULT_THEME_SCRIPT_HASH = "'sha256-CK4JE292SkuzIb1+hrZwVbi+l/3kgZ77JA9gapBrusI='";
+
+function inlineScriptHashes(): string[] {
+  const hashes = new Set<string>([DEFAULT_THEME_SCRIPT_HASH]);
+  for (const htmlPath of [
+    path.join(WEB_DIST_DIR, "index.html"),
+    path.join(REPO_ROOT, "web", "index.html"),
+  ]) {
+    if (!fs.existsSync(htmlPath)) continue;
+    try {
+      const html = fs.readFileSync(htmlPath, "utf8");
+      for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        const attrs = match[1] ?? "";
+        const scriptBody = match[2] ?? "";
+        if (/\bsrc\s*=/i.test(attrs) || !scriptBody.trim()) continue;
+        const digest = crypto.createHash("sha256").update(scriptBody, "utf8").digest("base64");
+        hashes.add(`'sha256-${digest}'`);
+      }
+    } catch {
+      // Keep the pinned theme bootstrap hash if index.html is unreadable.
+    }
+  }
+  return [...hashes];
+}
+
+function buildAppCsp(): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${inlineScriptHashes().join(" ")}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https: http:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+  ].join("; ");
+}
 
 const PERMISSIONS_POLICY =
   "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()";
 
 export function createApp(): express.Express {
   const app = express();
+  const appCsp = buildAppCsp();
   app.disable("x-powered-by");
   app.set("trust proxy", true);
 
@@ -45,7 +74,7 @@ export function createApp(): express.Express {
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     response.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
-    response.setHeader("Content-Security-Policy", APP_CSP);
+    response.setHeader("Content-Security-Policy", appCsp);
     if (request.secure) {
       response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
