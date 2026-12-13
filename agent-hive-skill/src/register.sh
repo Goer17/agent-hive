@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -7,11 +8,11 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 usage() {
   cat <<'EOF'
-Usage: register.sh (--token TOKEN | --token-file PATH) [--workspace PATH] --task TASK [--harness NAME]
+Usage: register.sh (--token TOKEN | --token-file PATH) [--workspace PATH] --task TASK [--harness NAME] [--ssh-key PATH]
 
-Register this agent session with the Agent Hive server. The workspace defaults
-to the current directory. Credentials are written to
-<workspace>/.agent-hive/<session_id>/credentials.enc.
+Register this agent session with the Agent Hive server over HTTP(S) or SSH.
+The workspace defaults to the current directory. Encrypted credentials are
+written to <workspace>/.agent-hive/<session_id>/credentials.enc (mode 600).
 
 Pass the registration token with exactly one of:
   --token TOKEN        Token value on the command line (visible in ps/history).
@@ -19,9 +20,24 @@ Pass the registration token with exactly one of:
                        Preferred: it keeps the token out of `ps` and shell
                        history. Delete the file once registration succeeds.
 
+Optional SSH flag:
+  --ssh-key PATH       Private key used for ssh:// or ssh+tunnel:// URLs.
+                       Persisted in credentials.enc; AGENT_HIVE_SSH_KEY in the
+                       environment takes precedence on subsequent commands.
+
+Supported AGENT_HIVE_URL schemes:
+  https://host[:port]                         HTTPS / HTTP transport
+  ssh://[user@]host[:port]                    Built-in Agent Hive SSH (default hive@host:2222)
+  ssh+tunnel://[user@]host[:port][?remote_port=3000]
+                                              System OpenSSH loopback bridge (default port 22)
+
 Environment:
-  AGENT_HIVE_URL    Agent Hive server URL (required)
-  HIVE_HOST         Host name reported to the server (default: hostname)
+  AGENT_HIVE_URL              Agent Hive server URL (required)
+  AGENT_HIVE_SSH_KEY          SSH private key path (overrides stored ssh_key)
+  AGENT_HIVE_SSH_KNOWN_HOSTS  SSH known_hosts path (default: ~/.agent-hive/known_hosts)
+  AGENT_HIVE_SSH_STRICT       Set to "yes" to require pre-populated known_hosts
+  AGENT_HIVE_REMOTE_PORT      Loopback HTTP port for ssh+tunnel:// (default: 3000)
+  HIVE_HOST                   Host name reported to the server (default: hostname)
 EOF
 }
 
@@ -30,6 +46,7 @@ token_file=""
 workspace="."
 task=""
 harness=""
+ssh_key=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -58,6 +75,12 @@ while [[ $# -gt 0 ]]; do
       harness="$2"
       shift 2
       ;;
+    --ssh-key)
+      [[ $# -ge 2 ]] || die "--ssh-key requires a value"
+      [[ -n "$2" ]] || die "--ssh-key requires a value"
+      ssh_key="$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -81,7 +104,7 @@ if [[ -n "$token_file" ]]; then
   [[ -e "$token_file" ]] || die "token file not found: $token_file"
   [[ -f "$token_file" ]] || die "token file is not a regular file: $token_file"
   [[ -r "$token_file" ]] || die "token file is not readable: $token_file"
-  if [[ -n "$(find "$token_file" -maxdepth 0 -perm /077 2>/dev/null)" ]]; then
+  if python3 -c 'import os, sys; sys.exit(0 if (os.stat(sys.argv[1]).st_mode & 0o077) else 1)' "$token_file" 2>/dev/null; then
     printf 'warning: %s is readable by other users; chmod 600 is recommended\n' "$token_file" >&2
   fi
   # Strip line endings and surrounding whitespace so a trailing newline is fine.
@@ -93,6 +116,23 @@ fi
 
 workspace="$(cd -- "$workspace" && pwd -P)"
 server_url="$(normalize_server_url "$AGENT_HIVE_URL")"
+require_transport "$server_url"
+
+resolved_ssh_key=""
+if [[ -n "${AGENT_HIVE_SSH_KEY:-}" && -n "$ssh_key" ]]; then
+  # Environment AGENT_HIVE_SSH_KEY takes precedence if both are set; still validate --ssh-key.
+  _checked_cli_key="$(resolve_ssh_key_path --warn-perms "$ssh_key")"
+  resolved_ssh_key="$(resolve_ssh_key_path --warn-perms "$AGENT_HIVE_SSH_KEY")"
+elif [[ -n "$ssh_key" ]]; then
+  resolved_ssh_key="$(resolve_ssh_key_path --warn-perms "$ssh_key")"
+elif [[ -n "${AGENT_HIVE_SSH_KEY:-}" ]]; then
+  resolved_ssh_key="$(resolve_ssh_key_path --warn-perms "$AGENT_HIVE_SSH_KEY")"
+fi
+
+if [[ -n "$resolved_ssh_key" ]]; then
+  export AGENT_HIVE_SSH_KEY="$resolved_ssh_key"
+fi
+
 host="${HIVE_HOST:-$(hostname)}"
 
 payload="$(
@@ -105,17 +145,10 @@ payload="$(
 )"
 
 response_file="$(mktemp)"
-trap 'rm -f "$response_file"' EXIT
+credentials_tmp=""
+trap 'rm -f "$response_file" ${credentials_tmp:+"$credentials_tmp"}' EXIT
 
-if ! status="$(
-  curl -sS -o "$response_file" -w '%{http_code}' \
-    --connect-timeout 10 \
-    -X POST "$server_url/api/agent/register" \
-    -H "Content-Type: application/json" \
-    --data-binary "$payload"
-)"; then
-  die "unable to reach $server_url"
-fi
+status="$(api_post_unauth_json "$server_url" "/api/agent/register" "$payload" "$response_file")"
 
 response="$(cat "$response_file")"
 if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
@@ -136,14 +169,23 @@ session_dir="$workspace/.agent-hive/$session_id"
 mkdir -p "$session_dir"
 chmod 700 "$workspace/.agent-hive" "$session_dir"
 
+# Persist --ssh-key (if passed) or AGENT_HIVE_SSH_KEY inside credentials.enc.
+persisted_ssh_key=""
+if [[ -n "$ssh_key" ]]; then
+  persisted_ssh_key="$(resolve_ssh_key_path "$ssh_key")"
+elif [[ -n "$resolved_ssh_key" ]]; then
+  persisted_ssh_key="$resolved_ssh_key"
+fi
+
 credentials="$(
   AGENT_HIVE_URL="$server_url" \
   HIVE_HOST="$host" \
+  HIVE_SSH_KEY="$persisted_ssh_key" \
+  HIVE_REMOTE_PORT="${AGENT_HIVE_REMOTE_PORT:-}" \
   python3 "$HIVE_PY" make-credentials <<<"$response"
 )"
 
 credentials_tmp="$(mktemp)"
-trap 'rm -f "$response_file" "$credentials_tmp"' EXIT
 printf '%s' "$credentials" >"$credentials_tmp"
 
 if ! HIVE_CRED_KEY="$session_id:$session_pwd" openssl enc \
@@ -157,6 +199,7 @@ chmod 600 "$session_dir/credentials.enc"
 mkdir -p "$session_dir/inbox"
 chmod 700 "$session_dir/inbox"
 rm -f "$credentials_tmp"
+credentials_tmp=""
 
 state_dir="${HIVE_STATE_DIR:-${HOME:-}/.agent-hive-sessions}"
 if [[ -n "${HIVE_STATE_DIR:-}${HOME:-}" ]]; then

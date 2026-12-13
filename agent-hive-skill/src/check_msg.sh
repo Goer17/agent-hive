@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -9,10 +10,10 @@ usage() {
   cat <<'EOF'
 Usage: check_msg.sh [--session_id TARGET] [--last COUNT] [--unread-only] [--quiet] [--all]
 
-Read recent messages exchanged with the user or a connected agent. TARGET
-defaults to "user" and COUNT defaults to 10. Attachments are downloaded to
-<workspace>/.agent-hive/<session_id>/inbox/. This command does not wait; use
-wait_msg.sh to block until unread messages exist.
+Read recent messages exchanged with the user or a connected agent over HTTP(S)
+or SSH. TARGET defaults to "user" and COUNT defaults to 10. Attachments are
+downloaded to <workspace>/.agent-hive/<session_id>/inbox/ (mode 600). This
+command does not wait; use wait_msg.sh to block until unread messages exist.
 
 With --all, read unread messages from the user and every connected agent in one
 call, printing a `== <peer session id> ==` header before each peer batch. --all
@@ -32,8 +33,10 @@ With --quiet, "No unread messages." is not printed; an empty batch produces no
 output at all, which keeps watch-all loops quiet.
 
 Environment:
-  HIVE_SESSION_ID   Registered session id
-  HIVE_SESSION_PWD  Session password
+  HIVE_SESSION_ID      Registered session id
+  HIVE_SESSION_PWD     Session password
+  AGENT_HIVE_URL       Optional endpoint override (https://, ssh://, ssh+tunnel://)
+  AGENT_HIVE_SSH_KEY   Optional SSH private key override
 EOF
 }
 
@@ -96,7 +99,7 @@ if [[ "$all" == "1" ]]; then
     any="1"
   fi
 
-  contacts_json="$(http_get "/api/agent/contacts")"
+  contacts_json="$(api_get "/api/agent/contacts")"
   while IFS= read -r peer; do
     [[ -n "$peer" ]] || continue
     args=(--unread-only --session_id "$peer" --quiet)
@@ -116,6 +119,8 @@ fi
 assert_contact "$target"
 
 encoded_target="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$target")"
+cursor_tmp=""
+trap '[[ -n "${cursor_tmp:-}" ]] && rm -f "$cursor_tmp"' EXIT
 
 if [[ "$unread_only" == "1" ]]; then
   # Page forward with the `after` cursor so a long absence cannot silently drop
@@ -136,8 +141,7 @@ if [[ "$unread_only" == "1" ]]; then
     python3 "$HIVE_PY" fetch-unread
   )"
 else
-  cursor_tmp=""
-  body="$(http_get "/api/agent/messages?with=$encoded_target&last=$last")"
+  body="$(api_get "/api/agent/messages?with=$encoded_target&last=$last")"
 fi
 
 if [[ "$unread_only" == "1" ]]; then
@@ -148,6 +152,7 @@ if [[ "$unread_only" == "1" ]]; then
     # move without losing anything.
     [[ -n "$cursor_tmp" && -s "$cursor_tmp" ]] && mv "$cursor_tmp" "$cursor_file"
     [[ -n "$cursor_tmp" ]] && rm -f "$cursor_tmp"
+    cursor_tmp=""
     exit 0
   fi
 fi
@@ -166,11 +171,12 @@ read_payloads="$(
 
 while IFS= read -r read_payload; do
   [[ -n "$read_payload" ]] || continue
-  http_post_json "/api/agent/messages/read" "$read_payload" >/dev/null
+  api_post_json "/api/agent/messages/read" "$read_payload" >/dev/null
 done <<<"$read_payloads"
 
 # The batch is read, so the cursor may advance past it.
 if [[ -n "$cursor_tmp" ]]; then
   [[ -s "$cursor_tmp" ]] && mv "$cursor_tmp" "$cursor_file"
   rm -f "$cursor_tmp"
+  cursor_tmp=""
 fi

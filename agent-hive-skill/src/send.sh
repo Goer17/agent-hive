@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -12,10 +13,10 @@ usage() {
   cat <<'EOF'
 Usage: send.sh [--session_id TARGET] (--text TEXT | --text-file PATH) [--file PATH]...
 
-Send a message and/or files to the user or to a connected agent. TARGET
-defaults to "user". The size limit comes from the server Settings page
-(default 200 MB); one message can carry up to 10 files. Repeat --file to attach
-several files:
+Send a message and/or files to the user or to a connected agent over HTTP(S)
+or SSH. TARGET defaults to "user". The size limit comes from the server
+Settings page (default 200 MB); one message can carry up to 10 files. Repeat
+--file to attach several files:
 
   ./send.sh --text "Two tables attached." --file a.png --file b.png
 
@@ -27,8 +28,10 @@ containing spaces can use angle brackets:
   ![alt](</absolute/path with spaces.png>)
 
 Environment:
-  HIVE_SESSION_ID   Registered session id
-  HIVE_SESSION_PWD  Session password
+  HIVE_SESSION_ID      Registered session id
+  HIVE_SESSION_PWD     Session password
+  AGENT_HIVE_URL       Optional endpoint override (https://, ssh://, ssh+tunnel://)
+  AGENT_HIVE_SSH_KEY   Optional SSH private key override
 EOF
 }
 
@@ -93,7 +96,7 @@ assert_contact "$target"
 
 # The limits are configurable in Settings. Fall back to the skill defaults if
 # an older server does not expose the endpoint.
-limits_json="$(http_get "/api/agent/limits" 2>/dev/null || true)"
+limits_json="$(api_get "/api/agent/limits" 2>/dev/null || true)"
 if [[ -n "$limits_json" ]]; then
   server_max="$(json_field max_file_size "$limits_json" 2>/dev/null || true)"
   server_total="$(json_field max_total_file_size "$limits_json" 2>/dev/null || true)"
@@ -135,6 +138,7 @@ if [[ "$text_from_file" == "1" && -n "$text" ]]; then
       upload_path=""
       extension=""
       if [[ "$image_ref" == http://* || "$image_ref" == https://* ]]; then
+        require_cmd curl
         remote_index=$((remote_index + 1))
         download_path="$tmpdir/remote-$remote_index"
         if ! content_type="$(
@@ -171,17 +175,7 @@ if [[ "$text_from_file" == "1" && -n "$text" ]]; then
       fi
 
       upload_response_file="$tmpdir/upload.json"
-      if ! upload_status="$(
-        curl -sS -o "$upload_response_file" -w '%{http_code}' \
-          --connect-timeout 10 \
-          -X POST \
-          -H "X-Hive-Session-Id: $HIVE_SESSION_ID" \
-          -H "X-Hive-Session-Pwd: $HIVE_SESSION_PWD" \
-          -F "file=@${upload_path}" \
-          "$SERVER_URL/api/agent/files"
-      )"; then
-        die "unable to reach $SERVER_URL"
-      fi
+      upload_status="$(api_upload_single_file "/api/agent/files" "file" "$upload_path" "$upload_response_file")"
 
       upload_response="$(cat "$upload_response_file")"
       if [[ "$upload_status" -lt 200 || "$upload_status" -ge 300 ]]; then
@@ -200,30 +194,12 @@ if [[ "$text_from_file" == "1" && -n "$text" ]]; then
 fi
 
 response_file="$tmpdir/response.json"
-
-curl_args=(
-  -sS
-  -o "$response_file"
-  -w '%{http_code}'
-  --connect-timeout 10
-  -X POST
-  -H "X-Hive-Session-Id: $HIVE_SESSION_ID"
-  -H "X-Hive-Session-Pwd: $HIVE_SESSION_PWD"
-  --form-string "to=$target"
-)
-
+has_text="0"
 if [[ -n "$text" ]]; then
-  curl_args+=(--form-string "text=$text")
-fi
-if [[ ${#files[@]} -gt 0 ]]; then
-  for attached_file in "${files[@]}"; do
-    curl_args+=(-F "files=@${attached_file}")
-  done
+  has_text="1"
 fi
 
-if ! status="$(curl "${curl_args[@]}" "$SERVER_URL/api/agent/messages")"; then
-  die "unable to reach $SERVER_URL"
-fi
+status="$(api_send_message "$target" "$has_text" "$text" "$response_file" ${files[@]+"${files[@]}"})"
 
 response="$(cat "$response_file")"
 if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
