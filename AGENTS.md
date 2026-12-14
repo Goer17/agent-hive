@@ -385,8 +385,8 @@ test ! -e ~/.agent-hive/register.token && echo "token file removed"
 
 `--token "<value>"` still works for backwards compatibility, but exposes the
 token in `ps` and shell history; do not use it. `--harness` sets the UI badge
-(`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`, or an
-alias).
+(`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`,
+`antigravity`, or an alias). Unknown values show a generic robot icon.
 
 ### 9.3 Persist the session credentials
 

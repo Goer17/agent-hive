@@ -20,6 +20,7 @@ const HARNESS_LABELS: Record<string, string> = {
   "z-code": "Z Code",
   hermes: "Hermes",
   dsh: "DSH",
+  antigravity: "Antigravity",
 };
 
 const DEFAULT_SERVER_URL = localServerUrl();

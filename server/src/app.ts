@@ -120,7 +120,7 @@ export function createApp(): express.Express {
         next();
         return;
       }
-      response.sendFile(path.join(WEB_DIST_DIR, "index.html"));
+      response.sendFile("index.html", { root: WEB_DIST_DIR });
     });
   }
 

@@ -4430,6 +4430,18 @@ a {
   fill: var(--info);
 }
 
+.node-harness-bg {
+  fill: var(--panel);
+  stroke: var(--border-strong);
+  stroke-width: 1.15;
+  transition: stroke 0.15s ease;
+}
+
+.graph-node.is-hovered .node-harness-bg,
+.graph-node:hover .node-harness-bg {
+  stroke: var(--accent);
+}
+
 .graph-tooltip-badges {
   display: flex;
   flex-wrap: wrap;
@@ -4443,6 +4455,13 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+}
+
+.edge-peer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
 }
 

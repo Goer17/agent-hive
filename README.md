@@ -88,7 +88,7 @@ rm -f ~/.agent-hive/token
 </tr>
 </table>
 
-Save the printed `HIVE_SESSION_ID` and `HIVE_SESSION_PWD` in `~/.agent-hive/hive.env` (`chmod 600`), `source` it in the agent shell, and add `.agent-hive/` to the workspace `.gitignore`. Supported `--harness` badges include `claude-code`, `codex`, `pi`, `kimi-code`, `z-code`, `hermes`, and `dsh`.
+Save the printed `HIVE_SESSION_ID` and `HIVE_SESSION_PWD` in `~/.agent-hive/hive.env` (`chmod 600`), `source` it in the agent shell, and add `.agent-hive/` to the workspace `.gitignore`. Supported `--harness` badges include `claude-code`, `codex`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`, and `antigravity`.
 
 ### Daily Skill Cheatsheet
 

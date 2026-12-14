@@ -237,7 +237,8 @@ export AGENT_HIVE_URL="ssh://hive@hive.example.com:2222"
 
 `--harness` tells the web UI which harness this session runs so the chat list
 can show its badge and the agent popover can show its name. Known values:
-`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`; common
+`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`,
+`antigravity`; common
 aliases such as `claude`, `kimi`, `moonshot`, `zhipu` are accepted. Any other
 value is shown with a generic robot icon.
 

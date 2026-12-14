@@ -8,9 +8,11 @@ import {
 import { LayoutGrid, Maximize2, Minus, Plus } from "lucide-react";
 import type { TopologyAgent, TopologyEdge } from "../../types";
 import { Avatar } from "../../components/Avatar";
+import { HarnessIcon } from "../../components/HarnessIcon";
 import { HiveMark } from "../../components/HiveMark";
 import { PresencePill, TransportPill } from "../../components/TelemetryBadges";
 import { avatarUrl, getAgentPresence } from "../../lib/format";
+import { harnessLabel } from "../../lib/harness";
 import { useNowTick } from "../../lib/hooks";
 
 interface GraphViewProps {
@@ -315,7 +317,7 @@ export function GraphView({
     const screenY = pan.y + hoveredPosition.y * zoom;
     return {
       left: clamp(screenX + 54, 12, Math.max(12, size.width - 284)),
-      top: clamp(screenY - 48, 12, Math.max(12, size.height - 245)),
+      top: clamp(screenY - 48, 12, Math.max(12, size.height - 268)),
     };
   })();
 
@@ -501,6 +503,21 @@ export function GraphView({
                     </text>
                   </g>
                 ) : null}
+                <g
+                  className="node-harness-badge"
+                  transform="translate(-21 21)"
+                  pointerEvents="none"
+                >
+                  <circle r="11.5" className="node-harness-bg" />
+                  <HarnessIcon
+                    harness={agent.harness}
+                    size={14}
+                    x={-7}
+                    y={-7}
+                    decorative
+                    className="node-harness-icon"
+                  />
+                </g>
                 <circle
                   cx="22"
                   cy="22"
@@ -541,6 +558,13 @@ export function GraphView({
             <TransportPill transport={hoveredAgent.lastTransport} compact />
           </div>
           <dl>
+            <div>
+              <dt>harness</dt>
+              <dd className="harness-value">
+                <HarnessIcon harness={hoveredAgent.harness} size={12} decorative />
+                <span>{harnessLabel(hoveredAgent.harness)}</span>
+              </dd>
+            </div>
             <div>
               <dt>host</dt>
               <dd>{hoveredAgent.host}</dd>

@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -202,13 +204,27 @@ export function ChatWindow({
     }
   }
 
-  function handleMediaLoad(): void {
+  const handleMediaLoad = useCallback((): void => {
     if (!isNearBottomRef.current) return;
     window.requestAnimationFrame(() => {
       const element = scrollRef.current;
       if (element) element.scrollTop = element.scrollHeight;
     });
-  }
+  }, []);
+
+  const showAgentInfo = useCallback((): void => {
+    setInfoOpen(true);
+  }, []);
+
+  const messageNodes = useMemo(() => (agent ? messages.map((message) => (
+    <MessageBubble
+      key={message.id}
+      message={message}
+      agent={agent}
+      onShowAgentInfo={showAgentInfo}
+      onMediaLoad={handleMediaLoad}
+    />
+  )) : null), [agent, handleMediaLoad, messages, showAgentInfo]);
 
   function addFiles(selected: File[]): void {
     const valid = selected.filter((candidate) => candidate.size <= maxFileSizeBytes);
@@ -332,15 +348,7 @@ export function ChatWindow({
           {!loading && messages.length === 0 ? (
             <p className="empty-note centered">No messages yet.</p>
           ) : null}
-          {messages.map((message) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              agent={agent}
-              onShowAgentInfo={() => setInfoOpen(true)}
-              onMediaLoad={handleMediaLoad}
-            />
-          ))}
+          {messageNodes}
           <div ref={bottomRef} />
         </div>
       </div>

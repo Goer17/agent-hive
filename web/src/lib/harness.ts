@@ -13,6 +13,7 @@ export const HARNESSES: HarnessDefinition[] = [
   { id: "z-code", label: "Z Code", aliases: ["z-code", "zcode", "zhipu", "z-ai", "zai", "glm"] },
   { id: "hermes", label: "Hermes", aliases: ["hermes", "hermes-agent"] },
   { id: "dsh", label: "DSH", aliases: ["dsh"] },
+  { id: "antigravity", label: "Antigravity", aliases: ["antigravity", "anti-gravity", "google-antigravity", "googleantigravity", "antigravity-ide"] },
 ];
 
 export const GENERIC_HARNESS_ID = "generic";

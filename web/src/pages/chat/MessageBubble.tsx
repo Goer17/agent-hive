@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Agent, Message } from "../../types";
 import { Avatar } from "../../components/Avatar";
 import { FileAttachment } from "../../components/FileAttachment";
@@ -12,7 +13,7 @@ interface MessageBubbleProps {
   onMediaLoad: () => void;
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   agent,
   onShowAgentInfo,
@@ -65,4 +66,4 @@ export function MessageBubble({
       ) : null}
     </article>
   );
-}
+});

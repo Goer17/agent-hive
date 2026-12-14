@@ -3,6 +3,7 @@ import { Link2, Loader2, Trash2, X } from "lucide-react";
 import type { Message, TopologyAgent, TopologyEdge } from "../../types";
 import { api } from "../../api/client";
 import { FileAttachment } from "../../components/FileAttachment";
+import { HarnessIcon } from "../../components/HarnessIcon";
 import { Markdown } from "../../components/Markdown";
 import { TransportPill } from "../../components/TelemetryBadges";
 import { formatTimestamp, pairKey } from "../../lib/format";
@@ -104,11 +105,17 @@ export function EdgeConversationPanel({
         </span>
         <div className="edge-panel-title">
           <div className="edge-panel-peers">
-            <h2>{firstName}</h2>
-            <TransportPill transport={first?.lastTransport} compact />
+            <span className="edge-peer-chip">
+              {first ? <HarnessIcon harness={first.harness} size={11} /> : null}
+              <h2>{firstName}</h2>
+              <TransportPill transport={first?.lastTransport} compact />
+            </span>
             <span className="edge-arrow">↔</span>
-            <h2>{secondName}</h2>
-            <TransportPill transport={second?.lastTransport} compact />
+            <span className="edge-peer-chip">
+              {second ? <HarnessIcon harness={second.harness} size={11} /> : null}
+              <h2>{secondName}</h2>
+              <TransportPill transport={second?.lastTransport} compact />
+            </span>
           </div>
           <p>
             {messages.length} {messages.length === 1 ? "message" : "messages"} · peer-to-peer audit
@@ -149,6 +156,7 @@ export function EdgeConversationPanel({
             <article key={message.id} className="edge-message">
               <div className="edge-message-meta">
                 <span className="edge-message-sender">
+                  {sender ? <HarnessIcon harness={sender.harness} size={11} decorative /> : null}
                   <span>{message.from.name}</span>
                   <TransportPill transport={sender?.lastTransport} compact />
                 </span>

@@ -293,7 +293,7 @@ export function ContactSidebar({
                         <TransportPill transport={agent.lastTransport} compact />
                       </div>
                       <span className="contact-row-task">
-                        <HarnessIcon harness={agent.harness} size={10} />
+                        <HarnessIcon harness={agent.harness} size={11} />
                         <span className="contact-row-task-text">{agent.task}</span>
                       </span>
                     </div>

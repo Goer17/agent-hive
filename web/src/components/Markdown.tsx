@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useState, type ReactNode } from "react";
+import { isValidElement, memo, useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
@@ -21,7 +21,7 @@ interface MarkdownProps {
  * and is treated as text. Links are sanitized by react-markdown's default URL
  * transform, which rejects javascript: and other unsafe protocols.
  */
-export function Markdown({ text, className }: MarkdownProps): React.JSX.Element {
+export const Markdown = memo(function Markdown({ text, className }: MarkdownProps): React.JSX.Element {
   return (
     <div className={className ? `markdown-body ${className}` : "markdown-body"}>
       <ReactMarkdown
@@ -38,7 +38,7 @@ export function Markdown({ text, className }: MarkdownProps): React.JSX.Element 
       </ReactMarkdown>
     </div>
   );
-}
+});
 
 function extractText(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === "boolean") return "";

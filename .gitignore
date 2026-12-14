@@ -11,3 +11,4 @@ server/data/
 !agent-hive-skill/.env
 __pycache__/
 *.pyc
+docs/agent-hive-promo.mp4
