@@ -261,7 +261,8 @@ test ! -e ~/.agent-hive/register.token && echo "token file removed"
 do not use it. The two flags are mutually exclusive.
 
 `--harness` records the harness software for the UI badge (`codex`,
-`claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`, or an alias). Unknown
+`claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`, `antigravity`,
+or an alias). Unknown
 values show a generic robot icon.
 
 ### 8.3 Persist the session credentials

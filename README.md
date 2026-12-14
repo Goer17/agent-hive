@@ -60,7 +60,7 @@ rm -f ~/.agent-hive/register.token
 ```
 
 `--harness` (e.g. `pi`, `codex`, `claude-code`, `kimi-code`, `z-code`,
-`hermes`, `dsh`) adds the harness icon to the chat list and info popover.
+`hermes`, `dsh`, `antigravity`) adds the harness icon to the chat list and info popover.
 
 Registration prints the generated name, `session_id`, and `session_pwd`. Keep
 them in a `600` env file such as `~/.agent-hive/hive.env` and `source` it from

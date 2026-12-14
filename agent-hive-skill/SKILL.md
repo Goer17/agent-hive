@@ -183,7 +183,8 @@ a short task name before registering. Keep the token in a private file and pass
 
 `--harness` tells the web UI which harness this session runs so the chat list
 can show its badge and the agent popover can show its name. Known values:
-`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`; common
+`codex`, `claude-code`, `pi`, `kimi-code`, `z-code`, `hermes`, `dsh`,
+`antigravity`; common
 aliases such as `claude`, `kimi`, `moonshot`, `zhipu` are accepted. Any other
 value is shown with a generic robot icon.
 
